@@ -21,6 +21,9 @@ jobs:
           python-version: "3.15.2"
           cache: "pip"
 
+      - name: Install PostgreSQL build prerequisites
+        run: sudo apt-get update && sudo apt-get install -y libpq-dev
+
       - name: Install dependencies
         run: |
           pip install --upgrade pip
@@ -29,7 +32,7 @@ jobs:
       - name: Run mypy
         run: |
           if find . -name '*.py' -not -path './.git/*' | grep -q .; then
-            mypy .
+            mypy --config-file .github/linters/.mypy.ini .
           else
             echo "No Python source files yet; skipping mypy."
           fi
