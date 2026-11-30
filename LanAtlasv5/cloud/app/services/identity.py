@@ -32,22 +32,22 @@ Two behavioral changes from the original engine, both intentional:
 import hashlib
 
 from config.identity import (
-    SIGNAL_WEIGHTS,
     CONFIDENCE_THRESHOLDS,
-    TIER_CONFIDENCE_CEILING,
     HARDWARE_ANCHORED_SIGNALS,
+    SIGNAL_WEIGHTS,
+    TIER_CONFIDENCE_CEILING,
 )
-from services.deduplication import compute_payload_hash
-from services.classification import get_classification_source
-from services.thresholds import get_missing_threshold
 from repositories import devices as device_repo
-from repositories import signals as signal_repo
 from repositories import observations as observation_repo
-
+from repositories import signals as signal_repo
+from services.classification import get_classification_source
+from services.deduplication import compute_payload_hash
+from services.thresholds import get_missing_threshold
 
 # ─────────────────────────────────────────────────────────────────────
 # Pure computation — no database access
 # ─────────────────────────────────────────────────────────────────────
+
 
 def extract_signals(observation: dict) -> dict[str, str]:
     """
@@ -64,7 +64,9 @@ def extract_signals(observation: dict) -> dict[str, str]:
     if observation.get("serial"):
         signals["SERIAL"] = observation["serial"]
     if observation.get("open_ports"):
-        signals["OPEN_PORTS"] = ",".join(str(p) for p in sorted(observation["open_ports"]))
+        signals["OPEN_PORTS"] = ",".join(
+            str(p) for p in sorted(observation["open_ports"])
+        )
     return signals
 
 
@@ -89,7 +91,9 @@ def get_confidence_ceiling(observation: dict) -> int:
     return TIER_CONFIDENCE_CEILING.get(tier, 65)
 
 
-def score_candidate(incoming_signals: dict[str, str], candidate_signals: dict[str, list[str]]) -> int:
+def score_candidate(
+    incoming_signals: dict[str, str], candidate_signals: dict[str, list[str]]
+) -> int:
     """
     Scores how likely an incoming observation matches a candidate
     device, on a 0-100 scale.
@@ -116,8 +120,10 @@ def calculate_identity_strength(signal_types: list[str]) -> int:
     if not signal_types:
         return 0
 
-    unique_types = sorted(set(signal_types), key=lambda s: SIGNAL_WEIGHTS.get(s, 0), reverse=True)
-    strength = SIGNAL_WEIGHTS.get(unique_types[0], 0)
+    unique_types = sorted(
+        set(signal_types), key=lambda s: SIGNAL_WEIGHTS.get(s, 0), reverse=True
+    )
+    strength: float = SIGNAL_WEIGHTS.get(unique_types[0], 0)
     for signal_type in unique_types[1:]:
         strength += SIGNAL_WEIGHTS.get(signal_type, 0) * 0.5
 
@@ -140,6 +146,8 @@ def build_fingerprint_hash(incoming_signals: dict[str, str]) -> str:
 # Orchestration — calls repositories/, never contains SQL itself
 # ─────────────────────────────────────────────────────────────────────
 
+
+# pylint: disable-next=too-many-locals
 def create_device(
     db, observation: dict, incoming_signals: dict[str, str], authorized: bool = False
 ) -> int:
@@ -181,7 +189,9 @@ def create_device(
     return device_id
 
 
-def update_signals(db, device_id: int, observation: dict, incoming_signals: dict[str, str]) -> int:
+def update_signals(
+    db, device_id: int, observation: dict, incoming_signals: dict[str, str]
+) -> int:
     """
     Reconciles incoming signals against what's already known for this
     device, then recomputes and persists identity_strength.
@@ -195,13 +205,21 @@ def update_signals(db, device_id: int, observation: dict, incoming_signals: dict
     source = observation.get("protocol_used") or "MANUAL"
 
     for signal_type, signal_value in incoming_signals.items():
-        existing = signal_repo.get_existing_signal(db, device_id, signal_type, signal_value)
+        existing = signal_repo.get_existing_signal(
+            db, device_id, signal_type, signal_value
+        )
         if existing is not None:
             signal_repo.touch_signal(db, existing["id"])
         else:
             confidence = SIGNAL_WEIGHTS.get(signal_type, 0)
             signal_repo.insert_signal(
-                db, device_id, observation_id, signal_type, signal_value, confidence, source
+                db,
+                device_id,
+                observation_id,
+                signal_type,
+                signal_value,
+                confidence,
+                source,
             )
 
     signal_types = signal_repo.get_signal_types(db, device_id)
@@ -210,6 +228,7 @@ def update_signals(db, device_id: int, observation: dict, incoming_signals: dict
     return strength
 
 
+# pylint: disable-next=too-many-locals
 def resolve_observation(db, observation: dict) -> dict:
     """
     Given an observation, finds the best matching device or creates a
@@ -228,12 +247,14 @@ def resolve_observation(db, observation: dict) -> dict:
         observation["payload_hash"] = compute_payload_hash(observation)
 
     if observation_repo.is_duplicate(db, observation["payload_hash"]):
-        existing = observation_repo.get_resolved_by_hash(db, observation["payload_hash"])
+        existing = observation_repo.get_resolved_by_hash(
+            db, observation["payload_hash"]
+        )
         return {
-            "device_id":        existing["device_id"] if existing else None,
+            "device_id": existing["device_id"] if existing else None,
             "match_confidence": existing["match_confidence"] if existing else 0,
-            "match_method":     existing["match_method"] if existing else "NONE",
-            "action":           "duplicate",
+            "match_method": existing["match_method"] if existing else "NONE",
+            "action": "duplicate",
         }
 
     incoming_signals = extract_signals(observation)
@@ -251,8 +272,9 @@ def resolve_observation(db, observation: dict) -> dict:
         score = min(raw_score, confidence_ceiling)
 
         matched_types = [
-            s for s in incoming_signals
-            if incoming_signals[s] in candidate_signals.get(s, [])
+            s
+            for s, value in incoming_signals.items()
+            if value in candidate_signals.get(s, [])
         ]
         if score > best_score:
             best_score = score
@@ -264,43 +286,54 @@ def resolve_observation(db, observation: dict) -> dict:
     # identity even though the candidate hasn't confirmed it before.
     if incoming_has_anchor and best_match is not None:
         anchor_bonus = max(
-            SIGNAL_WEIGHTS[s] for s in incoming_signals if s in HARDWARE_ANCHORED_SIGNALS
+            SIGNAL_WEIGHTS[s]
+            for s in incoming_signals
+            if s in HARDWARE_ANCHORED_SIGNALS
         )
         best_score = min(best_score + anchor_bonus, 100)
 
     match_method = "+".join(best_method) if best_method else "NONE"
 
     # HIGH confidence + hardware anchor in the incoming observation -> auto-link
-    if best_score >= CONFIDENCE_THRESHOLDS["HIGH"] and incoming_has_anchor:
-        observation_repo.link(db, observation["id"], best_match["device_id"], best_score, match_method)
+    if (
+        best_match is not None
+        and best_score >= CONFIDENCE_THRESHOLDS["HIGH"]
+        and incoming_has_anchor
+    ):
+        observation_repo.link(
+            db, observation["id"], best_match["device_id"], best_score, match_method
+        )
         update_signals(db, best_match["device_id"], observation, incoming_signals)
         return {
-            "device_id":        best_match["device_id"],
+            "device_id": best_match["device_id"],
             "match_confidence": best_score,
-            "match_method":     match_method,
-            "action":           "linked",
+            "match_method": match_method,
+            "action": "linked",
         }
 
-    elif best_score >= CONFIDENCE_THRESHOLDS["MEDIUM"]:
+    if best_score >= CONFIDENCE_THRESHOLDS["MEDIUM"]:
         if best_match is not None:
             update_signals(db, best_match["device_id"], observation, incoming_signals)
             device_id = best_match["device_id"]
         else:
-            device_id = create_device(db, observation, incoming_signals, authorized=False)
-        observation_repo.link(db, observation["id"], device_id, best_score, match_method)
+            device_id = create_device(
+                db, observation, incoming_signals, authorized=False
+            )
+        observation_repo.link(
+            db, observation["id"], device_id, best_score, match_method
+        )
         return {
-            "device_id":        device_id,
+            "device_id": device_id,
             "match_confidence": best_score,
-            "match_method":     match_method,
-            "action":           "review",
+            "match_method": match_method,
+            "action": "review",
         }
 
-    else:
-        device_id = create_device(db, observation, incoming_signals, authorized=False)
-        observation_repo.link(db, observation["id"], device_id, 0, "NONE")
-        return {
-            "device_id":        device_id,
-            "match_confidence": 0,
-            "match_method":     "NONE",
-            "action":           "created",
-        }
+    device_id = create_device(db, observation, incoming_signals, authorized=False)
+    observation_repo.link(db, observation["id"], device_id, 0, "NONE")
+    return {
+        "device_id": device_id,
+        "match_confidence": 0,
+        "match_method": "NONE",
+        "action": "created",
+    }

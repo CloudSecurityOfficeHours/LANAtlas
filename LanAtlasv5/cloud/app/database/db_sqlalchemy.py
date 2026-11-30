@@ -26,6 +26,7 @@ NOTE: SQLAlchemy 2.x (future=True) requires raw SQL wrapped in text():
 
 import os
 from contextlib import contextmanager
+
 from dotenv import load_dotenv
 from sqlalchemy import create_engine
 
@@ -35,9 +36,9 @@ load_dotenv()
 # Configuration
 # ─────────────────────────────────────────
 
-DATABASE_URL = os.getenv("DATABASE_URL")
+_database_url = os.getenv("DATABASE_URL")
 
-if not DATABASE_URL:
+if not _database_url:
     raise RuntimeError(
         "DATABASE_URL environment variable is not set. "
         "Add it to your .env file. "
@@ -48,18 +49,21 @@ if not DATABASE_URL:
 # Engine
 # ─────────────────────────────────────────
 
+DATABASE_URL: str = _database_url
+
 engine = create_engine(
     DATABASE_URL,
-    pool_pre_ping=True,    # drops stale connections before handing to caller
-    pool_recycle=3600,     # recycle connections older than 1 hour
-    pool_size=5,           # baseline pool — increase for production load
-    max_overflow=10,       # allows burst up to 15 total connections
-    future=True,           # SQLAlchemy 2.x mode
+    pool_pre_ping=True,  # drops stale connections before handing to caller
+    pool_recycle=3600,  # recycle connections older than 1 hour
+    pool_size=5,  # baseline pool — increase for production load
+    max_overflow=10,  # allows burst up to 15 total connections
+    future=True,  # SQLAlchemy 2.x mode
 )
 
 # ─────────────────────────────────────────
 # Public Interface
 # ─────────────────────────────────────────
+
 
 @contextmanager
 def get_db():

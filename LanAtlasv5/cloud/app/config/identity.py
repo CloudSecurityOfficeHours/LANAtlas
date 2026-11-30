@@ -15,19 +15,19 @@ See docs/schema-reference.md §4.8 for the rationale behind each weight.
 """
 
 SIGNAL_WEIGHTS: dict[str, int] = {
-    "HARDWARE_UUID": 70,   # motherboard UUID — survives reimaging, gold standard
-    "SERIAL":        65,   # hardware serial — very stable, not always retrievable
-    "MAC":           50,   # reliable short-term, can be spoofed or reassigned
-    "NETBIOS":       30,   # stable on Windows, recyclable
-    "HOSTNAME":      25,   # useful corroboration, not a primary identifier
-    "SNMP_SYSDESCR": 20,   # good for network equipment
-    "TTL_PROFILE":   15,   # OS class hint only
-    "OPEN_PORTS":    10,   # changes frequently, weak alone
+    "HARDWARE_UUID": 70,  # motherboard UUID — survives reimaging, gold standard
+    "SERIAL": 65,  # hardware serial — very stable, not always retrievable
+    "MAC": 50,  # reliable short-term, can be spoofed or reassigned
+    "NETBIOS": 30,  # stable on Windows, recyclable
+    "HOSTNAME": 25,  # useful corroboration, not a primary identifier
+    "SNMP_SYSDESCR": 20,  # good for network equipment
+    "TTL_PROFILE": 15,  # OS class hint only
+    "OPEN_PORTS": 10,  # changes frequently, weak alone
 }
 
 CONFIDENCE_THRESHOLDS: dict[str, int] = {
-    "HIGH":   70,   # auto-link to existing device (requires hardware anchor too)
-    "MEDIUM": 40,   # create device, flag for review
+    "HIGH": 70,  # auto-link to existing device (requires hardware anchor too)
+    "MEDIUM": 40,  # create device, flag for review
     # below 40 -> new device, no meaningful match
 }
 
@@ -37,9 +37,9 @@ CONFIDENCE_THRESHOLDS: dict[str, int] = {
 # as a possible misconfiguration).
 SCAN_TIERS: dict[str, list[str]] = {
     "UNAUTHENTICATED": ["MAC", "HOSTNAME", "OPEN_PORTS", "TTL_PROFILE"],
-    "SNMP":            ["SNMP_SYSDESCR", "MAC", "HOSTNAME"],
-    "WMI":             ["HARDWARE_UUID", "SERIAL", "MAC", "HOSTNAME"],
-    "SSH":             ["HARDWARE_UUID", "SERIAL", "MAC", "HOSTNAME"],
+    "SNMP": ["SNMP_SYSDESCR", "MAC", "HOSTNAME"],
+    "WMI": ["HARDWARE_UUID", "SERIAL", "MAC", "HOSTNAME"],
+    "SSH": ["HARDWARE_UUID", "SERIAL", "MAC", "HOSTNAME"],
 }
 
 # Caps the maximum confidence score achievable per scan tier.
@@ -47,9 +47,9 @@ SCAN_TIERS: dict[str, list[str]] = {
 # so auto-linking is never appropriate regardless of raw score.
 TIER_CONFIDENCE_CEILING: dict[str, int] = {
     "UNAUTHENTICATED": 65,
-    "SNMP":            80,
-    "WMI":             100,
-    "SSH":             100,
+    "SNMP": 80,
+    "WMI": 100,
+    "SSH": 100,
 }
 
 # Auto-linking requires at least one signal from this set in the INCOMING
@@ -60,8 +60,7 @@ HARDWARE_ANCHORED_SIGNALS: set[str] = {"HARDWARE_UUID", "SERIAL", "SNMP_SYSDESCR
 # Maps scan tier to the classification_source written to devices.
 TIER_CLASSIFICATION_SOURCE: dict[str, str] = {
     "UNAUTHENTICATED": "OUI",
-    "SNMP":            "SNMP",
-    "WMI":             "WMI",
-    "SSH":             "WMI",   # SSH gives the same hardware-level data as WMI
+    "SNMP": "SNMP",
+    "WMI": "WMI",
+    "SSH": "WMI",  # SSH gives the same hardware-level data as WMI
 }
-ENDOFFILE

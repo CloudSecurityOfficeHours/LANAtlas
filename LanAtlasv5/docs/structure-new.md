@@ -1,3 +1,6 @@
+# Proposed repository structure
+
+```text
 lanatlas/
     cloud/                              # becomes lanatlas-cloud/ later
         app/
@@ -116,3 +119,4 @@ lanatlas/
     docs/
         schema-reference.md
         owasp-controls-mapping.md
+```

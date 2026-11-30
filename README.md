@@ -1,6 +1,6 @@
 # LAN Atlas
 
-LAN Atlas is a lightweight, cloud-hosted network visibility SaaS for solo IT admins and small MSPs. On-prem agents scan local networks and securely send observations to a centralized cloud service, which provides dashboards, alerts, and exports that answer three questions: 
+LAN Atlas is a lightweight, cloud-hosted network visibility SaaS for solo IT admins and small MSPs. On-prem agents scan local networks and securely send observations to a centralized cloud service, which provides dashboards, alerts, and exports that answer three questions:
 
 - what devices exist?
 - what changed?
@@ -19,12 +19,12 @@ Development happens in the open through **Cloud Security Office Hours** ([`Cloud
 We're finishing a cleanup pass before starting Phase 1 development. Until it's done, expect files to move around and some paths in the docs to be out of date.
 
 **In progress**
--  Repo reorganization: consolidating `LanAtlasv5/`, `apps/`, and `structure-new/` into the final layout (see `docs/structure.txt`)
--  CI fixes: getting `ci.yml` and Super Linter passing cleanly on `main`
--  Security fixes: [e.g. hash `agent_token` (A08 gap), add `pip-audit --strict` to CI (A03)]
+- Repository reorganization: consolidating `LanAtlasv5/`, `apps/`, and `structure-new/` into the final layout (see `docs/structure.txt`)
+- CI fixes: getting `ci.yml` and Super Linter passing cleanly on `main`
+- Security fixes: [e.g. hash `agent_token` (A08 gap), add `pip-audit --strict` to CI (A03)]
 
 **Next up: Phase 1**
-- [Phase 1 goal, e.g. "agent → cloud ingest path working end to end on a single site"]
+- [Phase 1 goal, e.g. "agent → cloud ingest path working end-to-end on a single site"]
 
 **Want to help?** Check issues labeled [`good first issue`] or [`phase-1`].
 
@@ -41,7 +41,7 @@ Every control decision in this project is checked against at least one of:
 - **CIS Controls v8.1** (Control 1, Control 8, Control 16) — cross-check against schema/asset and logging gaps
 - **MITRE ATT&CK** — threat modeling reference for the agent trust boundary
 
-Control status is tracked continuously in `LAN_Atlas_OWASP_Controls_v3.docx` (v3.0), gap by gap, session by session. That document is the authoritative source of truth for control status. This README summarizes it.
+Control status is tracked continuously in `LAN_Atlas_OWASP_Controls_v3.docx` (v3.0), gap by gap, session by session. That document is the authoritative source of truth for control status. This `README.md` summarizes it.
 
 ---
 
@@ -107,7 +107,7 @@ Legend: ✅ Implemented · 🟡 Partial (closes some but not all of the control)
 
 Schema: PostgreSQL in production on AWS RDS- 15 tables, 31 named foreign keys, 32 named CHECK constraints. Full reference in `LAN_Atlas_LLD.docx`.
 
-* Use of Docker not finalized 
+* Use of Docker not finalized
 ---
 
 ## Contributing

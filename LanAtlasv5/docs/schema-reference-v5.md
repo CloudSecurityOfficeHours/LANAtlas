@@ -288,7 +288,7 @@ on `devices` is informational; this table is the authoritative record.
 |---|---|---|---|---|
 | `id` | SERIAL | No | auto | Primary key. |
 | `device_id` | INTEGER | No | — | FK to `devices.id`, `ON DELETE CASCADE`. |
-| `mac_address` | VARCHAR(17) | No | — | Must match MAC format regex. Unique per device. |
+| `mac_address` | VARCHAR(17) | No | — | Must match MAC format regular expression. Unique per device. |
 | `first_seen` / `last_seen` | TIMESTAMPTZ | No | NOW() | — |
 
 ---
@@ -486,7 +486,7 @@ and cannot be altered after the fact.
 | `user_id` | INTEGER | Yes | — | FK to `users.id`, `ON DELETE SET NULL`. Who made the change. |
 | `action` | VARCHAR(60) | No | — | e.g. `device.rename`, `alert.resolve`, `user.role_change`. |
 | `entity_type` | VARCHAR(30) | No | — | `device` \| `alert` \| `user` \| `site` \| `agent`. |
-| `entity_id` | INTEGER | Yes | — | The mutated row's id. |
+| `entity_id` | INTEGER | Yes | — | The mutated row's ID. |
 | `before_value` | JSONB | Yes | — | Entity state before the change. Secrets redacted before write. |
 | `after_value` | JSONB | Yes | — | Entity state after the change. Same redaction requirement. |
 | `ip_address` | VARCHAR(45) | Yes | — | Captured from the request at write time. |
