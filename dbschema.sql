@@ -140,7 +140,13 @@ CREATE TABLE alerts (
     alert_message VARCHAR NOT NULL,
     resolved_at TIMESTAMP NULL DEFAULT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    
+    CONSTRAINT ck_alerts_resolved_consistency
+        CHECK (
+            (alert_status = 'resolved' AND resolved_at IS NOT NULL) OR
+            (alert_status <> 'resolved' AND resolved_at IS NULL)
+        )
 );
 
 -- One open alert per (device, alert type). Required by
