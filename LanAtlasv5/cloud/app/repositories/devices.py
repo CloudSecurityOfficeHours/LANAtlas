@@ -184,7 +184,7 @@ def find_overdue(db: Connection, business_hours_only: bool = False) -> list[dict
               AND (
                   NOT :business_hours_only
                   OR CASE
-                      WHEN NOT is_valid_timezone(s.timezone) THEN FALSE
+                      WHEN s.timezone NOT IN (SELECT name FROM pg_timezone_names) THEN FALSE
                       ELSE
                           EXTRACT(HOUR FROM NOW() AT TIME ZONE s.timezone)
                               >= s.business_hours_start
