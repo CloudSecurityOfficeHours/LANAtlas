@@ -137,7 +137,7 @@ Development happens in the open through **Cloud Security Office Hours** ([`Cloud
 |---|---|
 | **Document ID** | `LAN-ATLAS-ROADMAP-v6.0` |
 | **Lead Architect** | Cynthia Ingersoll (`@Computer8543`) |
-| **Contributors** | 7 Active CSOH Engineers (`@Computer8543`, `@hetzipickle`, `@rawsGit`, `@nerdsofafeather12`, `@nicholasC03`, `@neilcar`, `@princeman2`) |
+| **Contributors** | 7 Active CSOH Engineers (`@Computer8543`, `@hetzipickle`, `@rawsGit`, `@nerdsofafeather12`, `@nicholasC03`, `@neilcar`, `@princeman2`,`@unchained-angel`) |
 | **Release Date** | November 14, 2026 (Supersedes `v5.0` released November 12, 2026) |
 
 ### 1.2 Gate 0 Carrying-Cost Audit (4.2 < 15.0) & $0.00/mo Ceiling
@@ -636,7 +636,7 @@ Per Section 3 of the v6.0 SRE Specification, each core subsystem evolved from in
 
 | Subsystem / Domain | v1.0 Design Doc | v3.0 / v4.0 Intermediate | v5.0 Audited Baseline | v6.0 CON-05/CON-06 Target |
 |---|---|---|---|---|
-| **Database DDL, Roles & Audit Immutability** | v1.0: 7 tables, Phase 0 SQLite, single DB user | v3.0/v4.0: 12-table PG 16, `REVOKE` bypassed by owner, Python hash race | v5.0: Dual-role (`lanatlas_migrator` / `lanatlas_runtime`), `BEFORE UPDATE/DELETE/TRUNCATE` trigger, length-prefixed `extensions.digest` | v6.0: Preserved + topological 13-table DDL verified by `psql -v ON_ERROR_STOP=1` + CON-06 Gate 1–4 harnesses. |
+| **Database DDL, Roles & Audit Immutability** | v1.0: 7 tables, Phase 0 SQLite, single DB user | v3.0/v4.0: 12-table PG 16, `REVOKE` bypassed by owner, Python hash race | v5.0: Dual-role (`lanatlas_migrator` / `lanatlas_runtime`), `BEFORE UPDATE/DELETE/TRUNCATE` trigger, length-prefixed `extensions.digest` | v6.0: Preserved + topological 17-table DDL verified by `psql -v ON_ERROR_STOP=1` + CON-06 Gate 1–4 harnesses. |
 | **Agent Enrollment & Multi-Tenancy** | v1.0: Static `api_key_hash` | v3.0/v4.0: Single `sites.enrollment_token_hash` | v5.0: `agent_enrollment_tokens` 15m single-use + per-agent Ed25519 + PG 16 RLS | v6.0: Preserved + 1:1 CON-05 Threat Register equality (`TR-01`–`TR-26`) + `US-X.Y` canonical decomposition. |
 | **SRE Telemetry, SLOs & Lock Failover** | v1.0: Static CloudWatch alarms | v3.0/v4.0: Fly.io Prometheus API, 99.9% SLO on Single-AZ, 30s polling | v5.0: Outbound Prometheus Remote-Write to Grafana Cloud, 99.5% SLO (`3.65h/mo` budget), 2s supervisor + 11s TCP keepalives + Gates 5–7 | v6.0: Preserved + cgroups v2 / netns / tmpfs Gate 3 substrate verification. |
 | **AI Code Generation & Verification Governance** | v1.0: Manual PR reviews | v3.0/v4.0: `.eval/` `0400`, unguarded `conftest.py` | v5.0: Isolated `PYTHONPATH`, Tier 0 GPG guard, Gate 0 (`4.2 < 15.0`), `verify_lan_atlas_v5.py` | v6.0: Canonical `US-X.Y` stories with embedded CON-06 Gates 1–4 and closed-loop `risk-ledger.jsonl` promotion. |
@@ -649,7 +649,7 @@ Per Section 3 of the v6.0 SRE Specification, each core subsystem evolved from in
 
 `README.md` outlines the original baseline stack (citing Python 3, `FastAPI >= 0.136`, `PostgreSQL 18`, `AWS ElastiCache Redis`, `Dramatiq`, and `scapy/ARP`) and references `LAN_Atlas_LLD.pdf` (`v2.0 — PostgreSQL`, migrated from SQLite `v1.3`).
 
-In `LanAtlasv5/` and `LAN-ATLAS-ROADMAP-v6.0`, the stack is pinned to a single-language **Python 3.12** runtime with zero Redis/DynamoDB/NAT Gateway carrying cost (`4.2 / 15.0` Gate 0 CCI):
+In `LanAtlasv5/` and `LAN-ATLAS-ROADMAP-v6.0`, the stack is pinned to a single-language **Python 3.15.2** runtime with zero Redis/DynamoDB/NAT Gateway carrying cost (`4.2 / 15.0` Gate 0 CCI):
 
 | Layer | `README.md` Baseline | v6.0 Pinned Stack (`LanAtlasv5/`) | Purpose |
 |---|---|---|---|

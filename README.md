@@ -78,8 +78,8 @@ Control status is tracked continuously in `LAN_Atlas_OWASP_Controls_v3.docx` (v3
 |---|---|---|
 | **A01 — Broken Access Control** | ✅ Implemented | FastAPI RBAC middleware: session-validated `get_current_user` dependency, `require_role()` factory, tenant scope from verified session only, 404-not-403 pattern to prevent resource enumeration. |
 | **A02 — Security Misconfiguration** | 🟡 Partial | `fn_set_updated_at()` triggers, `.env`-sourced secrets, DB-layer FK/CHECK enforcement. AWS Secrets Manager migration and security-header/CORS policy still open. |
-| **A03 — Software Supply Chain Failures** | 🟡 Partial | Dependabot (pip + GitHub Actions ecosystems) implemented. Super Linter runs in CI but does **not** close dependency CVE scanning, hash verification, signed commits, or artifact signing — those remain open. `pip-audit --strict` integration is next up (see Roadmap). |
-| **A04 — Insecure Design** | ✅ Implemented | `slowapi` + ElastiCache Redis rate limiting keyed by agent ID; threshold-based volume anomaly detection on `idx_obs_agent_time`; bulk-resolve gated to admin role with alert ceiling + re-auth window. |
+| **A03 — Software Supply Chain Failures** | 🟡 Partial | Dependabot (pip + GitHub Actions ecosystems) implemented. Super Linter runs in CI but does **not** close dependency CVE scanning, hash verification, signed commits, or artifact signing — those remain open. `pip-audit --strict` integration is next up. |
+| **A04 — Insecure Design** | 🟡 Partial  | Ed25519 + in-memory token bucket keyed by agent ID; threshold-based volume anomaly detection on `idx_obs_agent_time`; bulk-resolve gated to admin role with alert ceiling + re-auth window. |
 | **A06 / API4 — Rate Limiting & Resource Abuse** | ✅ Implemented | Same rate-limiting stack as above, applied to the agent-to-cloud API surface. |
 | **A07 — Auth & Session Failures** | ✅ Implemented | OAuth 2.0/OIDC (Google/Microsoft/Okta), server-side `sessions` table with `token_hash`/`expires_at`/`revoked_at`, `failed_login_count` + `lockout_until` brute-force tracking. |
 | **A08 — Data Integrity Failures** | 🟡 Partial | `payload_hash` (HMAC) on every observation for tamper/dedup detection. **Gap:** `agent_token` is currently stored plaintext — should be hashed consistent with the `api_key_hash` pattern on `agents`. |
@@ -94,18 +94,17 @@ Legend: ✅ Implemented · 🟡 Partial (closes some but not all of the control)
 
 | Layer | Technology | Purpose |
 |---|---|---|
-| API & Runtime | FastAPI ≥ 0.136 · Python 3 · Uvicorn | Async REST API, Pydantic validation on all request schemas |
+| API & Runtime | FastAPI · Python 3 · Uvicorn | Async REST API, Pydantic validation on all request schemas |
 | Database | PostgreSQL 18 · SQLAlchemy 2 · Alembic | Production DB, parameterized queries, migrations |
 | Security | pwdlib (Argon2id) · PyJWT[crypto] · cryptography 44 | Password hashing (pre-OAuth fallback), JWT signing, HMAC-SHA256 |
 | Auth | OAuth 2.0 / OIDC (Google, Microsoft, Okta) | Third-party identity; `oauth_provider` + `oauth_subject` as identity anchor |
 | Rate limiting | `slowapi` · AWS ElastiCache Redis | Per-agent request throttling, anomaly detection |
 | Background jobs | Dramatiq · Redis | Async alert email dispatch |
-| Cloud | AWS (RDS, ECR, ElastiCache, CloudWatch) · boto3 | Deployment target, logs, alarms |
+| Cloud | AWS (ECR, CloudWatch) boto3 | Deployment target, logs, alarms |
 | Agent (on-prem) | Python 3 · scapy/ARP · SQLite buffer | Scanning, payload signing, local buffering, retry logic |
 | Testing | pytest · pytest-cov · ruff · mypy | Unit/integration tests, coverage, linting, type safety |
 | CI/CD | GitHub Actions · Docker* · Dependabot | Automated quality/security gates + container build |
 
-Schema: PostgreSQL in production on AWS RDS- 15 tables, 31 named foreign keys, 32 named CHECK constraints. Full reference in `LAN_Atlas_LLD.docx`.
 
 * Use of Docker not finalized 
 ---
