@@ -38,7 +38,9 @@ def insert_observation_if_new(db: Connection, observation: dict) -> int | None:
     None return as "already processed, do not resolve again" and call
     get_resolved_by_hash() instead of calling resolve_observation().
     """
-    row = db.execute(text("""
+    row = db.execute(
+        text(
+            """
         INSERT INTO observations (
             organization_id, site_id, agent_id, mac_address, ip_address,
             hostname, payload_hash, protocol_used, scan_tier, observed_at
@@ -48,7 +50,10 @@ def insert_observation_if_new(db: Connection, observation: dict) -> int | None:
         )
         ON CONFLICT (payload_hash) DO NOTHING
         RETURNING id
-    """), observation).fetchone()
+    """
+        ),
+        observation,
+    ).fetchone()
     return row.id if row else None
 
 
@@ -59,19 +64,31 @@ def is_duplicate(db: Connection, payload_hash: str) -> bool:
     device_id = NULL is unprocessed, not a duplicate — it's simply
     waiting for the identity engine to resolve it.
     """
-    row = db.execute(text("""
+    row = db.execute(
+        text(
+            """
         SELECT id FROM observations
         WHERE payload_hash = :payload_hash AND device_id IS NOT NULL
-    """), {"payload_hash": payload_hash}).fetchone()
+    """
+        ),
+        {"payload_hash": payload_hash},
+    ).fetchone()
     return row is not None
 
 
 def get_resolved_by_hash(db: Connection, payload_hash: str) -> dict | None:
-    row = db.execute(text("""
+    """Return the stored match details for a previously seen payload."""
+    result = db.execute(
+        text(
+            """
         SELECT device_id, match_confidence, match_method
         FROM observations WHERE payload_hash = :payload_hash
-    """), {"payload_hash": payload_hash}).fetchone()
-    return dict(row._mapping) if row else None
+    """
+        ),
+        {"payload_hash": payload_hash},
+    )
+    row = result.mappings().fetchone()
+    return dict(row) if row else None
 
 
 def link(
@@ -82,18 +99,23 @@ def link(
     match_method: str,
 ) -> None:
     """Writes the resolved device_id, confidence, and method back onto the observation."""
-    db.execute(text("""
+    db.execute(
+        text(
+            """
         UPDATE observations
         SET device_id = :device_id,
             match_confidence = :match_confidence,
             match_method = :match_method
         WHERE id = :observation_id
-    """), {
-        "device_id": device_id,
-        "match_confidence": match_confidence,
-        "match_method": match_method,
-        "observation_id": observation_id,
-    })
+    """
+        ),
+        {
+            "device_id": device_id,
+            "match_confidence": match_confidence,
+            "match_method": match_method,
+            "observation_id": observation_id,
+        },
+    )
 
 
 def get_unresolved(db: Connection, limit: int = 100) -> list[dict]:
@@ -101,10 +123,19 @@ def get_unresolved(db: Connection, limit: int = 100) -> list[dict]:
     Returns unresolved observations (device_id IS NULL), oldest first.
     Used by workers/identity_worker.py to batch-process the backlog.
     """
-    rows = db.execute(text("""
+    rows = (
+        db.execute(
+            text(
+                """
         SELECT * FROM observations
         WHERE device_id IS NULL
         ORDER BY observed_at ASC
         LIMIT :limit
-    """), {"limit": limit}).fetchall()
-    return [dict(r._mapping) for r in rows]
+    """
+            ),
+            {"limit": limit},
+        )
+        .mappings()
+        .fetchall()
+    )
+    return [dict(r) for r in rows]

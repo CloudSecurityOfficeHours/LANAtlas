@@ -23,37 +23,39 @@ from datetime import datetime, timezone
 from typing import Any
 
 
-class AuditAction:
+class AuditAction:  # pylint: disable=too-few-public-methods
     """
     Known audit action names. Extend this list as new mutations are
     added — every user-facing mutation should have exactly one entry
     here, used consistently by the service function that performs it.
     """
-    DEVICE_RENAMED       = "device.rename"
-    DEVICE_DELETED       = "device.delete"
-    DEVICE_AUTHORIZED    = "device.authorize"
-    DEVICE_DEAUTHORIZED  = "device.deauthorize"
-    ALERT_ACKNOWLEDGED   = "alert.acknowledge"
-    ALERT_RESOLVED       = "alert.resolve"
-    USER_ROLE_CHANGED    = "user.role_change"
-    USER_DEACTIVATED     = "user.deactivate"
-    AGENT_KEY_ROTATED    = "agent.key_rotate"
-    AGENT_DEACTIVATED    = "agent.deactivate"
-    SITE_HOURS_CHANGED   = "site.business_hours_change"
+
+    DEVICE_RENAMED = "device.rename"
+    DEVICE_DELETED = "device.delete"
+    DEVICE_AUTHORIZED = "device.authorize"
+    DEVICE_DEAUTHORIZED = "device.deauthorize"
+    ALERT_ACKNOWLEDGED = "alert.acknowledge"
+    ALERT_RESOLVED = "alert.resolve"
+    USER_ROLE_CHANGED = "user.role_change"
+    USER_DEACTIVATED = "user.deactivate"
+    AGENT_KEY_ROTATED = "agent.key_rotate"
+    AGENT_DEACTIVATED = "agent.deactivate"
+    SITE_HOURS_CHANGED = "site.business_hours_change"
 
 
 @dataclass(frozen=True)
-class AuditEvent:
+class AuditEvent:  # pylint: disable=too-many-instance-attributes
     """
     Immutable record of a single tenant-scoped, human-initiated
     mutation. before/after must be plain, JSON-serializable dicts —
     always pass them through redact() first if the source record could
     contain hashed secrets (api_key_hash, token_hash).
     """
+
     organization_id: int
-    user_id: int | None          # the authenticated user who made the change
-    action: str                  # one of AuditAction.*
-    entity_type: str             # 'device' | 'alert' | 'user' | 'site' | 'agent'
+    user_id: int | None  # the authenticated user who made the change
+    action: str  # one of AuditAction.*
+    entity_type: str  # 'device' | 'alert' | 'user' | 'site' | 'agent'
     entity_id: int | None
     before: dict[str, Any] | None
     after: dict[str, Any] | None
@@ -68,7 +70,7 @@ class AuditEvent:
 _ALWAYS_REDACT: set[str] = {
     "api_key_hash",
     "token_hash",
-    "password_hash",   # defensive — should not exist in schema, but redact if it ever does
+    "password_hash",  # defensive — should not exist in schema, but redact if it ever does
 }
 
 

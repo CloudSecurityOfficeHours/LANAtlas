@@ -23,15 +23,16 @@ def compute_payload_hash(observation: dict) -> str:
     """
     payload = {
         "organization_id": observation.get("organization_id"),
-        "site_id":         observation.get("site_id"),
-        "agent_id":        observation.get("agent_id"),
-        "mac_address":     observation["mac_address"].upper() if observation.get("mac_address") else None,
-        "ip_address":      observation.get("ip_address"),
-        "scan_tier":       observation.get("scan_tier", "UNAUTHENTICATED"),
-        "observed_at":     str(observation.get("observed_at")),
+        "site_id": observation.get("site_id"),
+        "agent_id": observation.get("agent_id"),
+        "mac_address": (
+            observation["mac_address"].upper()
+            if observation.get("mac_address")
+            else None
+        ),
+        "ip_address": observation.get("ip_address"),
+        "scan_tier": observation.get("scan_tier", "UNAUTHENTICATED"),
+        "observed_at": str(observation.get("observed_at")),
     }
     stable_string = json.dumps(payload, sort_keys=True)
     return hashlib.sha256(stable_string.encode()).hexdigest()
-
-
-

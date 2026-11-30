@@ -163,7 +163,7 @@ Reconciling `LANAtlas-main.zip`, `LAN Atlas - Roadmap.tsv` (72 tracked items), a
   - Folder structure: [#15](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/15)
   - Identity Engine PG migration: [#85](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/85)
   - OWASP review: [#86](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/86)
-  - Recent repo fixes: [PR #103](https://github.com/CloudSecurityOfficeHours/LANAtlas/pull/103) (`psycopg2-binary`), [PR #106](https://github.com/CloudSecurityOfficeHours/LANAtlas/pull/106) (`LanAtlasv5/` merge)
+  - Recent repository fixes: [PR #103](https://github.com/CloudSecurityOfficeHours/LANAtlas/pull/103) (`psycopg2-binary`), [PR #106](https://github.com/CloudSecurityOfficeHours/LANAtlas/pull/106) (`LanAtlasv5/` merge)
 - **Active Sprint 0 Stabilization WIP (6 In-Progress Issues):**
   - [#7](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/7) — Environment Setup
   - [#17](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/17) — Confirm all contributors can run the project locally
@@ -171,7 +171,7 @@ Reconciling `LANAtlas-main.zip`, `LAN Atlas - Roadmap.tsv` (72 tracked items), a
   - [#72](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/72) — Set up Super-Linter Quality Gate for Pull Requests
   - [#76](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/76) — Create Naming Convention and Standards
   - [#80](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/80) — Create Super-Linter Quality Gate Documentation
-- **Live Repo Drift Identified in `LANAtlas-main.zip`:**
+- **Live repository Drift Identified in `LANAtlas-main.zip`:**
   - `.devcontainer/devcontainer.json` still runs `pip install -r requirements-dev.txt` from root while manifests live in `docs/requirements*.txt`.
   - `.gitignore` still contains `=======` merge conflict markers.
   - `LanAtlasv5/` coexists with legacy root `apps/` and `dbschema.sql`, and several `LanAtlasv5/` modules (`collector.txt`, `heartbeat.txt`, `signer.txt`, `alerting.txt`, `cleanup_worker.txt`, `identity_worker.txt`, `protocol/schemas/*.txt`) are still `.txt` stubs awaiting `.py` implementation.
@@ -256,7 +256,11 @@ Browser ──▶ HTTPS (TLS 1.3) ──▶ Cloud API ──▶ PostgreSQL (AWS 
 
 #### Why No Password, Ever
 
-LAN Atlas does not hash passwords—it eliminates them from the trust boundary entirely. The `users` table has no `password_hash` column and no password-reset flow because user credentials never touch LAN Atlas infrastructure. By delegating authentication to OAuth 2.0 / OIDC providers, an entire class of risk—credential stuffing, weak-password enforcement, and breach-database reuse checks—is removed by design rather than mitigated in code. Consequently, NIST SP 800-63B memorized-secret requirements (length, complexity, rotation) do not apply.
+LAN Atlas does not hash passwords—it eliminates them from the trust boundary entirely. The `users` table has
+no `password_hash` column and no password-reset flow because user credentials never touch LAN Atlas infrastructure.
+By delegating authentication to OAuth 2.0 / OIDC providers, an entire class of risk—credential stuffing, weak-password
+enforcement, and breach-database reuse checks—is removed by design rather than mitigated in code. Consequently,
+NIST SP 800-63B memorized-secret requirements (length, complexity, rotation) do not apply.
 
 #### Auth Control Status
 
@@ -275,7 +279,11 @@ LAN Atlas does not hash passwords—it eliminates them from the trust boundary e
 
 ### 2.4 OWASP Controls Mapping v3.0 Summary
 
-The PostgreSQL migration resolved key SQLite-era security gaps at the schema layer: `fn_set_updated_at()` triggers on all mutable tables, `SMALLINT (0–100)` confidence scores eliminating float drift, `sessions` revocation, `failed_login_count` / `lockout_until` brute-force columns, `network_segments` FK replacing free-text strings, `UNIQUE(payload_hash)`, `CITEXT` case-insensitive email normalization, `pgcrypto` native hashing, `ck_alerts_resolved_consistency`, named constraints, and the `ENABLE ROW LEVEL SECURITY` scaffold.
+The PostgreSQL migration resolved key SQLite-era security gaps at the schema layer: `fn_set_updated_at()`
+triggers on all mutable tables, `SMALLINT (0–100)` confidence scores eliminating float drift, `sessions` revocation,
+`failed_login_count` / `lockout_until` brute-force columns, `network_segments` FK replacing free-text strings,
+`UNIQUE(payload_hash)`, `CITEXT` case-insensitive email normalization, `pgcrypto` native hashing, `ck_alerts_resolved_consistency`,
+named constraints, and the `ENABLE ROW LEVEL SECURITY` scaffold.
 
 > **Legend (v3.0 Mapping):** ✅ Implemented · 🔵 Planned · 🟡 Partial · 🔴 Not Started · ➖ N/A
 
@@ -287,7 +295,7 @@ The PostgreSQL migration resolved key SQLite-era security gaps at the schema lay
 | **A02** | Security Misconfiguration | 🟡 Partial | **In place:** `fn_set_updated_at()` triggers, named constraints, `ck_alerts_resolved_consistency`, `.env` secrets, `DATABASE_URL` startup validation, rollback-on-exception in `db.py`. **Gaps:** HTTP security headers & CORS policy (`🔴`), `pg_hba.conf`, `DEBUG=False`, RDS port 5432 SG, least-privilege IAM, Secrets Manager (`🔵`). |
 | **A03** | Software Supply Chain Failures | 🔴 Not Started | **In place:** `pgcrypto` first-party extension; `requirements.txt` (`🟡 Partial`). **Gaps:** Automated dependency scanning (`pip-audit`, Dependabot), pinned Python version in deploy, `--require-hashes`, signed commits, CI/CD artifact signing (`🔴`). *(Note: Dependabot & Super-Linter added later in v6.0.)* |
 | **A04** | Cryptographic Failures | 🟡 Partial | **In place:** No password storage (OAuth-only), SHA-256 API key & session token hashing, HMAC-SHA256 `payload_hash`, `token_version` rotation, `SMALLINT` scores. **Gaps:** HTTPS-only & TLS 1.2+ at ALB, AWS KMS RDS encryption at rest, `ssl_mode=require` (`🔵`). |
-| **A05** | Injection | 🟡 Partial | **In place:** Parameterized queries, named `CHECK` constraints, `network_segment` FK, `CITEXT` email, MAC regex `CHECK`s, `UNIQUE(payload_hash)`. **Gaps:** SQLite `?` → PostgreSQL `%s` placeholder audit (`🔴`), API-layer input validation & SQLAlchemy adoption (`🔵`). |
+| **A05** | Injection | 🟡 Partial | **In place:** Parameterized queries, named `CHECK` constraints, `network_segment` FK, `CITEXT` email, MAC regular expression `CHECK`s, `UNIQUE(payload_hash)`. **Gaps:** SQLite `?` → PostgreSQL `%s` placeholder audit (`🔴`), API-layer input validation & SQLAlchemy adoption (`🔵`). |
 | **A06** | Insecure Design | 🟡 Partial | **In place:** `UNIQUE(fingerprint_hash)` per site, scan-tier confidence ceilings, `seen_count` threshold, `is_authorized`, DB replay rejection, OAuth-only auth, `token_version`, `sessions.revoked_at`, brute-force columns, alert lifecycle `CHECK`. **Gaps:** API rate limiting, volume anomaly detection, bulk operation safeguards (`🔴`). |
 | **A07** | Authentication Failures | 🟡 Partial | **In place:** OAuth identity anchor, server-side `sessions` + `revoked_at`, SHA-256 API keys, `is_active` decommissioning, `last_login_at`, brute-force schema. **Gaps:** Brute-force lockout enforcement in auth code (`🔴`), OAuth social provider flow, `HttpOnly`/`Secure` JWTs, refresh rotation, provider tenant restrictions (`🔵`). |
 | **A08** | Software or Data Integrity Failures | 🟡 Partial | **In place:** `UNIQUE(payload_hash)`, `UNIQUE(fingerprint_hash)`, named `UNIQUE` constraints, `pgcrypto`, `fn_set_updated_at()`, MAC `CHECK`s. **Gaps:** CI/CD pipeline integrity & dependency hash verification (`🔴`), local OUI file integrity (`🔵`). |
@@ -307,7 +315,7 @@ The PostgreSQL migration resolved key SQLite-era security gaps at the schema lay
 | **API7** | Server-Side Request Forgery | 🟡 Partial | **In place:** No outbound HTTP from observation data; `network_segments` FK. **Gap:** Local bundled IEEE OUI file lookup (`🔵`). |
 | **API8** | Security Misconfiguration | 🟡 Partial | **In place:** Default PostgreSQL FK enforcement, named constraints, `.env` secrets. **Gaps:** CORS policy, HTTP security headers, `/api/v1/` versioning (`🔴`). |
 | **API9** | Improper Inventory Management | 🟡 Partial | **In place:** `docs/schema-reference.md` and OWASP controls documentation. **Gaps:** OpenAPI specification, API deprecation policy, `agents.version` tracking column (`🔴`). |
-| **API10** | Unsafe Consumption of APIs | 🟡 Partial | **In place:** Agent data treated as untrusted (`CHECK`s, parameterized queries, MAC regex, `UNIQUE payload_hash`). **Gaps:** OAuth via provider SDK & local OUI bundle (`🔵`); webhook validation (`➖ N/A` post-MVP). |
+| **API10** | Unsafe Consumption of APIs | 🟡 Partial | **In place:** Agent data treated as untrusted (`CHECK`s, parameterized queries, MAC regular expression, `UNIQUE payload_hash`). **Gaps:** OAuth via provider SDK & local OUI bundle (`🔵`); webhook validation (`➖ N/A` post-MVP). |
 
 #### Infrastructure Security Controls (v3.0 Section 6)
 
@@ -412,7 +420,7 @@ Collects, alerts on, reviews, and retains audit logs of events needed to detect,
 
 #### 4. Application Software Security — CIS Controls v8.1 Control 16
 
-Manages the security life cycle of in-house and acquired software to prevent, detect, and remediate weaknesses before production (secure development, dependency management, code review).
+Manages the security lifecycle of in-house and acquired software to prevent, detect, and remediate weaknesses before production (secure development, dependency management, code review).
 - **Why it applies:** Provides the broader lifecycle framing for `A03:2025` (Software Supply Chain Failures): missing automated dependency scanning (`pip-audit`), dependency hash verification, signed commits, and CI/CD artifact signing.
 - **Recommended approach:** Enable `pip-audit --strict` alongside Dependabot in CI first (lowest effort, highest immediate value), then add signed commits and artifact signing once the pipeline stabilizes.
 
@@ -509,7 +517,7 @@ Mirroring the project baseline in `README.md` and incorporating the hardened v6.
 | **Multi-tenancy** | Complete data isolation per `organization_id`. No cross-tenant query path in schema or ORM. | Structural `(organization_id, site_id)` scoping reinforced by `FORCE ROW LEVEL SECURITY` (`SET LOCAL app.current_org_id`) under `NOBYPASSRLS` role `lanatlas_runtime`. |
 | **Availability** | Agent local buffer + retry ensures no observation loss during cloud outage. | 500-batch / 50 MB SQLite WAL FIFO ring buffer with decorrelated jitter drain (`<= 2` batches/s) + 2-replica `pg_try_advisory_lock` cloud standby (`< 2s` failover). |
 | **Auditability** | Observations are append-only. Analyst notes and alert lifecycle changes are timestamped. | Trigger-immutable `audit_log` (`trg_audit_log_immutable`) with serialized SHA-256 hash chain (`trg_audit_log_chain`) and `ck_alerts_resolved_consistency`. |
-| **Scalability** | `observations` table: partial indexes on unresolved rows and open alerts keep query paths lean as volume grows. | Preserved alongside state-delta persistence (eliminating redundant unchanged-device writes), hourly compaction, and 30-day streaming `COPY TO STDOUT` exports. |
+| **Scalability** | `observations` table: partial indices on unresolved rows and open alerts keep query paths lean as volume grows. | Preserved alongside state-delta persistence (eliminating redundant unchanged-device writes), hourly compaction, and 30-day streaming `COPY TO STDOUT` exports. |
 | **Maintainability** | All 76 constraints named (31 FK, 32 CHECK, 12 UNIQUE). Errors produce actionable messages. | Reconciled into topologically ordered `schema.sql` (`psql -v ON_ERROR_STOP=1`), Alembic migrations, and AST-enforced 5-layer package boundaries (`LanAtlasv5/`). |
 
 ### 3.3 HLD v2.0 Design Principles
@@ -520,7 +528,7 @@ Per `LAN Atlas — High-Level Design Document (v2.0: Schema to PostgreSQL)`, six
 |---|---|
 | **Observations Are Append-Only** | Every agent scan writes to `observations` and never mutates. Device state is derived, not stored directly — enabling audit, replay, and debugging. |
 | **Device Identity Is Computed** | Devices are not identified by IP or MAC alone. A `fingerprint_hash` is computed from hardware-anchored and network-observable signals weighted by reliability. |
-| **Multi-Tenant Isolation Is Structural** | Every operational table carries `organization_id` and `site_id`. There is no cross-tenant query path. Indexes are built around the `(organization_id, site_id)` pair. |
+| **Multi-Tenant Isolation Is Structural** | Every operational table carries `organization_id` and `site_id`. There is no cross-tenant query path. Indices are built around the `(organization_id, site_id)` pair. |
 | **Signal Quality Bounds Confidence** | Scan tier (`UNAUTHENTICATED` -> `WMI`/`SSH`) caps the confidence ceiling. A raw ARP scan cannot produce a confidence score that auto-links a device. |
 | **Intentionally Minimal for MVP** | Only what is needed to prove the agent -> cloud -> dashboard pipeline. Everything present can be extended without restructuring existing tables. |
 | **Security-First, Not Bolted On** | OWASP ASVS alignment from Sprint 0. Named constraints, bounded `VARCHAR`, `SMALLINT` confidence, third-party OAuth, and HMAC payload signing *(upgraded to Ed25519 + SHA-256 `payload_hash` in v6.0)* are schema-level decisions. |
@@ -663,7 +671,11 @@ In `LanAtlasv5/` and `LAN-ATLAS-ROADMAP-v6.0`, the stack is pinned to a single-l
 
 ### 4.2 Canonical LanAtlasv5/ Directory Layout
 
-Grounded in `LanAtlasv5/docs/structure-new.md`, the repository is organized into three top-level packages (`cloud/`, `agent/`, `protocol/`) plus shared `docs/`. During Sprint 0 stabilization (`US-1.2`), legacy root `apps/` stubs and `.txt` placeholders in `LanAtlasv5/` (such as `collector.txt`, `heartbeat.txt`, `signer.txt`, `alerting.txt`, `cleanup_worker.txt`, `identity_worker.txt`, and `protocol/schemas/*.txt`) are standardized to `.py` modules:
+Grounded in `LanAtlasv5/docs/structure-new.md`, the repository is organized into three top-level packages
+(`cloud/`, `agent/`, `protocol/`) plus shared `docs/`. During Sprint 0 stabilization (`US-1.2`), legacy root
+`apps/` stubs and `.txt` placeholders in `LanAtlasv5/` (such as `collector.txt`, `heartbeat.txt`, `signer.txt`,
+`alerting.txt`, `cleanup_worker.txt`, `identity_worker.txt`, and `protocol/schemas/*.txt`) are standardized
+to `.py` modules:
 
 ```text
 lanatlas/
@@ -784,10 +796,10 @@ Key structural fixes and type/constraint upgrades introduced during the `SQLite 
 
 | Change Category | Detail |
 |---|---|
-| **Bug Fix — `FIX-6.1`** | Removed invalid self-referencing FK from `alert_type`; `alert_type_id` FK belongs on `alerts` only. |
-| **Bug Fix — `FIX-6.2`** | Removed trailing comma from `alerts` table definition (PostgreSQL rejects; SQLite silently accepted). |
-| **Bug Fix — `FIX-6.3`** | Resolved `agents.id` (`INTEGER`) vs. `observations.agent_id` (`TEXT`) type mismatch; both are now `SERIAL` / `INTEGER`. |
-| **Bug Fix — `FIX-6.4`** | Added `FOREIGN KEY` enforcement for `organization_id` across all tenant-scoped tables so no orphaned tenant data is possible. |
+| **Bugfix — `FIX-6.1`** | Removed invalid self-referencing FK from `alert_type`; `alert_type_id` FK belongs on `alerts` only. |
+| **Bugfix — `FIX-6.2`** | Removed trailing comma from `alerts` table definition (PostgreSQL rejects; SQLite silently accepted). |
+| **Bugfix — `FIX-6.3`** | Resolved `agents.id` (`INTEGER`) vs. `observations.agent_id` (`TEXT`) type mismatch; both are now `SERIAL` / `INTEGER`. |
+| **Bugfix — `FIX-6.4`** | Added `FOREIGN KEY` enforcement for `organization_id` across all tenant-scoped tables so no orphaned tenant data is possible. |
 | **Type: `TEXT` -> `VARCHAR(n)`** | Bounded all free-text columns to reduce injection surface (OWASP A03). |
 | **Type: `REAL` -> `SMALLINT (0–100)`** | Converted `confidence`, `identity_strength`, and `match_confidence` to `0–100` integers, eliminating floating-point comparison drift. |
 | **Type: `TIMESTAMP` -> `TIMESTAMPTZ`** | Converted all timestamps to timezone-aware UTC for multi-site, multi-timezone deployments. |
@@ -813,7 +825,11 @@ To prevent privilege escalation or RLS bypass (remediating `TR-01` and `TR-06`),
 - **`lanatlas_migrator`:** Owns tables and executes `schema.sql` and Alembic migrations (`alembic upgrade head`).
 - **`lanatlas_runtime`:** Used exclusively by the API and worker pools (`pool.py` / `transaction.py`) with `NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS` and TCP keepalives (`keepalives_idle=5`, `keepalives_interval=2`, `keepalives_count=3`).
 
-Although `schema-reference-v5.md` (Section 6.4) initially scaffolded RLS as commented-out SQL, v6.0 activates **`FORCE ROW LEVEL SECURITY`** across all tenant-scoped tables. Every runtime transaction must execute parameterized `SELECT set_config('app.current_org_id', :org_id, true)` before querying, and every tenant RLS policy enforces `USING (organization_id = NULLIF(current_setting('app.current_org_id', true), '')::integer)` so missing or unset tenant context fails closed.
+Although `schema-reference-v5.md` (Section 6.4) initially scaffolded RLS as commented-out SQL, v6.0 activates
+**`FORCE ROW LEVEL SECURITY`** across all tenant-scoped tables. Every runtime transaction must execute parameterized
+`SELECT set_config('app.current_org_id', :org_id, true)` before querying, and every tenant RLS policy enforces
+`USING (organization_id = NULLIF(current_setting('app.current_org_id', true), '')::integer)` so missing or
+unset tenant context fails closed.
 
 #### audit_log Hash-Chain Immutability
 `audit_log` records every human-initiated mutation (`before_value`/`after_value` JSONB with secrets redacted prior to write). Beyond the `fn_prevent_audit_log_mutation()` trigger documented in `schema-reference-v5.md`, v6.0 enforces two database triggers that hold even against the table owner:
@@ -849,7 +865,11 @@ All tables in Groups 2–6 (and tenant-scoped tables in Group 1) carry `organiza
    - **Constraints:** `uq_organization_slug` (`UNIQUE(slug)`), `ck_organization_slug_format` (`CHECK(slug ~ '^[a-z0-9\-]+$')`).
 
 2. **`users`** — OAuth-only operator accounts (no `password_hash`).
-   - **Columns:** `id SERIAL PK`, `organization_id INTEGER NOT NULL`, `email CITEXT NOT NULL`, `first_name VARCHAR(100) NULL`, `last_name VARCHAR(100) NULL`, `oauth_provider VARCHAR(50) NOT NULL`, `oauth_subject VARCHAR(255) NOT NULL`, `user_role VARCHAR(20) NOT NULL DEFAULT 'viewer'`, `is_active BOOLEAN NOT NULL DEFAULT TRUE`, `last_login_at TIMESTAMPTZ NULL`, `failed_login_count SMALLINT NOT NULL DEFAULT 0`, `lockout_until TIMESTAMPTZ NULL`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
+   - **Columns:** `id SERIAL PK`, `organization_id INTEGER NOT NULL`, `email CITEXT NOT NULL`, `first_name VARCHAR(100) NULL`,
+     `last_name VARCHAR(100) NULL`, `oauth_provider VARCHAR(50) NOT NULL`, `oauth_subject VARCHAR(255) NOT NULL`,
+     `user_role VARCHAR(20) NOT NULL DEFAULT 'viewer'`, `is_active BOOLEAN NOT NULL DEFAULT TRUE`, `last_login_at TIMESTAMPTZ NULL`,
+     `failed_login_count SMALLINT NOT NULL DEFAULT 0`, `lockout_until TIMESTAMPTZ NULL`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`,
+     `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
    - **Constraints:** `fk_users_organization` (`-> organization(id) ON DELETE RESTRICT`), `uq_users_email_org` (`UNIQUE(organization_id, email)`), `uq_users_oauth` (`UNIQUE(oauth_provider, oauth_subject)`), `ck_users_role` (`CHECK(user_role IN ('admin','analyst','viewer'))`), `ck_users_failed_login_count` (`CHECK(failed_login_count >= 0)`).
 
 3. **`sessions`** — Server-side revocable session store (`OWASP ASVS V3.3`).
@@ -857,7 +877,10 @@ All tables in Groups 2–6 (and tenant-scoped tables in Group 1) carry `organiza
    - **Constraints:** `fk_sessions_user` (`-> users(id) ON DELETE CASCADE`), `uq_sessions_token_hash` (`UNIQUE(token_hash)`).
 
 4. **`sites`** — Physical/logical network locations with business-hours alert suppression config.
-   - **Columns:** `id SERIAL PK`, `organization_id INTEGER NOT NULL`, `site_name VARCHAR(150) NOT NULL`, `site_location VARCHAR(255) NULL`, `timezone VARCHAR(64) NOT NULL DEFAULT 'UTC'`, `business_hours_start SMALLINT NOT NULL DEFAULT 9`, `business_hours_end SMALLINT NOT NULL DEFAULT 17`, `business_days VARCHAR(20) NOT NULL DEFAULT '1,2,3,4,5'`, `is_active BOOLEAN NOT NULL DEFAULT TRUE`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
+   - **Columns:** `id SERIAL PK`, `organization_id INTEGER NOT NULL`, `site_name VARCHAR(150) NOT NULL`, `site_location VARCHAR(255) NULL`,
+     `timezone VARCHAR(64) NOT NULL DEFAULT 'UTC'`, `business_hours_start SMALLINT NOT NULL DEFAULT 9`, `business_hours_end SMALLINT NOT NULL DEFAULT 17`,
+     `business_days VARCHAR(20) NOT NULL DEFAULT '1,2,3,4,5'`, `is_active BOOLEAN NOT NULL DEFAULT TRUE`,
+     `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
    - **Constraints:** `fk_sites_organization` (`-> organization(id) ON DELETE RESTRICT`), `uq_sites_name_per_org` (`UNIQUE(organization_id, site_name)`), `ck_sites_biz_hours_start` (`CHECK(business_hours_start BETWEEN 0 AND 23)`), `ck_sites_biz_hours_end` (`CHECK(business_hours_end BETWEEN 0 AND 23)`), `ck_sites_biz_hours_order` (`CHECK(business_hours_end > business_hours_start)`).
 
 5. **`network_segments`** *(NEW in v2.0)* — Structured subnet CIDR and 802.1Q VLAN lookup.
@@ -865,12 +888,25 @@ All tables in Groups 2–6 (and tenant-scoped tables in Group 1) carry `organiza
    - **Constraints:** `fk_network_segments_organization` (`-> organization(id) ON DELETE RESTRICT`), `fk_network_segments_site` (`-> sites(id) ON DELETE RESTRICT`), `uq_network_segments_cidr_per_site` (`UNIQUE(site_id, cidr)`), `ck_network_segments_vlan_range` (`CHECK(vlan_id IS NULL OR vlan_id BETWEEN 1 AND 4094)`), `ck_network_segments_cidr_format` (`CHECK(cidr ~ '^[\da-fA-F:./]+$')`).
 
 6. **`agents`** — On-premises scanning agents with versioned SHA-256 API keys (`OWASP A02`).
-   - **Columns:** `id SERIAL PK`, `site_id INTEGER NOT NULL`, `agent_name VARCHAR(100) NULL`, `api_key_hash VARCHAR(64) NOT NULL`, `public_key_pem VARCHAR(255) NOT NULL`, `agent_version VARCHAR(32) NULL`, `token_version SMALLINT NOT NULL DEFAULT 1`, `last_seen TIMESTAMPTZ NULL`, `is_active BOOLEAN NOT NULL DEFAULT TRUE`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
+   - **Columns:** `id SERIAL PK`, `site_id INTEGER NOT NULL`, `agent_name VARCHAR(100) NULL`, `api_key_hash VARCHAR(64) NOT NULL`,
+     `public_key_pem VARCHAR(255) NOT NULL`, `agent_version VARCHAR(32) NULL`, `token_version SMALLINT NOT NULL DEFAULT 1`,
+     `last_seen TIMESTAMPTZ NULL`, `is_active BOOLEAN NOT NULL DEFAULT TRUE`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`,
+     `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
    - **Constraints:** `fk_agents_site` (`-> sites(id) ON DELETE RESTRICT`), `ck_agents_token_version` (`CHECK(token_version >= 1)`).
 
 7. **`devices`** — Resolved physical device identity anchored to `fingerprint_hash` (requires `seen_count >= 3` before `missing_device` alerts fire).
-   - **Columns:** `id SERIAL PK`, `organization_id INTEGER NOT NULL`, `site_id INTEGER NOT NULL`, `fingerprint_hash VARCHAR(64) NULL`, `primary_mac VARCHAR(17) NULL`, `last_ip VARCHAR(45) NULL`, `ports_hash VARCHAR(64) NULL`, `vendor_name VARCHAR(100) NULL`, `friendly_name VARCHAR(150) NULL`, `device_type VARCHAR(30) NOT NULL DEFAULT 'unknown'`, `classification_source VARCHAR(20) NULL`, `first_seen TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `last_seen TIMESTAMPTZ NULL`, `seen_count INTEGER NOT NULL DEFAULT 0`, `missing_threshold_hours SMALLINT NOT NULL DEFAULT 24`, `identity_strength SMALLINT NOT NULL DEFAULT 0`, `is_authorized BOOLEAN NOT NULL DEFAULT FALSE`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
-   - **Constraints:** `fk_devices_organization` (`-> organization(id) ON DELETE RESTRICT`), `fk_devices_site` (`-> sites(id) ON DELETE RESTRICT`), `uq_devices_fingerprint_per_site` (`UNIQUE(organization_id, site_id, fingerprint_hash)`), `ck_devices_identity_strength_range` (`CHECK(identity_strength BETWEEN 0 AND 100)`), `ck_devices_seen_count` (`CHECK(seen_count >= 0)`), `ck_devices_missing_threshold` (`CHECK(missing_threshold_hours > 0)`), `ck_devices_type` (`CHECK(device_type IN ('router','switch','access_point','server','workstation','mobile','printer','iot','unknown'))`), `ck_devices_classification_source` (`CHECK(classification_source IS NULL OR classification_source IN ('MANUAL','OUI','PORT_PROFILE','SNMP','WMI'))`).
+   - **Columns:** `id SERIAL PK`, `organization_id INTEGER NOT NULL`, `site_id INTEGER NOT NULL`, `fingerprint_hash VARCHAR(64) NULL`,
+     `primary_mac VARCHAR(17) NULL`, `last_ip VARCHAR(45) NULL`, `ports_hash VARCHAR(64) NULL`, `vendor_name VARCHAR(100) NULL`,
+     `friendly_name VARCHAR(150) NULL`, `device_type VARCHAR(30) NOT NULL DEFAULT 'unknown'`, `classification_source VARCHAR(20) NULL`,
+     `first_seen TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `last_seen TIMESTAMPTZ NULL`, `seen_count INTEGER NOT NULL DEFAULT 0`,
+     `missing_threshold_hours SMALLINT NOT NULL DEFAULT 24`, `identity_strength SMALLINT NOT NULL DEFAULT 0`,
+     `is_authorized BOOLEAN NOT NULL DEFAULT FALSE`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
+   - **Constraints:** `fk_devices_organization` (`-> organization(id) ON DELETE RESTRICT`), `fk_devices_site`
+     (`-> sites(id) ON DELETE RESTRICT`), `uq_devices_fingerprint_per_site` (`UNIQUE(organization_id, site_id, fingerprint_hash)`),
+     `ck_devices_identity_strength_range` (`CHECK(identity_strength BETWEEN 0 AND 100)`), `ck_devices_seen_count`
+     (`CHECK(seen_count >= 0)`), `ck_devices_missing_threshold` (`CHECK(missing_threshold_hours > 0)`), `ck_devices_type`
+     (`CHECK(device_type IN ('router','switch','access_point','server','workstation','mobile','printer','iot','unknown'))`),
+     `ck_devices_classification_source` (`CHECK(classification_source IS NULL OR classification_source IN ('MANUAL','OUI','PORT_PROFILE','SNMP','WMI'))`).
 
 8. **`device_mac_addresses`** *(NEW in v2.0)* — Authoritative lifetime MAC history per device.
    - **Columns:** `id SERIAL PK`, `device_id INTEGER NOT NULL`, `mac_address VARCHAR(17) NOT NULL`, `first_seen TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
@@ -881,24 +917,48 @@ All tables in Groups 2–6 (and tenant-scoped tables in Group 1) carry `organiza
    - **Constraints:** `fk_signals_device` (`-> devices(id) ON DELETE CASCADE`), `fk_signals_observation` (`-> observations(id) ON DELETE SET NULL`), `ck_signals_type` (`CHECK(signal_type IN ('HARDWARE_UUID','SERIAL','MAC','NETBIOS','HOSTNAME','SNMP_SYSDESCR','TTL_PROFILE','OPEN_PORTS'))`), `ck_signals_confidence_range` (`CHECK(confidence BETWEEN 0 AND 100)`), `ck_signals_source` (`CHECK(source IN ('ARP','PING','SNMP','MDNS','WMI','SSH','MANUAL'))`).
 
 10. **`observations`** — Append-only scan log with HMAC-SHA256 `payload_hash` deduplication.
-    - **Columns:** `id SERIAL PK`, `organization_id INTEGER NOT NULL`, `site_id INTEGER NOT NULL`, `agent_id INTEGER NOT NULL`, `device_id INTEGER NULL`, `network_segment_id INTEGER NULL`, `mac_address VARCHAR(17) NULL`, `ip_address VARCHAR(45) NULL`, `hostname VARCHAR(253) NULL`, `payload_hash VARCHAR(64) NOT NULL`, `protocol_used VARCHAR(20) NULL`, `scan_tier VARCHAR(20) NOT NULL DEFAULT 'UNAUTHENTICATED'`, `match_confidence SMALLINT NULL`, `match_method VARCHAR(150) NULL`, `observed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
-    - **Constraints:** `fk_observations_organization` (`-> organization(id) ON DELETE RESTRICT`), `fk_observations_site` (`-> sites(id) ON DELETE RESTRICT`), `fk_observations_agent` (`-> agents(id) ON DELETE RESTRICT`), `fk_observations_device` (`-> devices(id) ON DELETE SET NULL`), `fk_observations_network_segment` (`-> network_segments(id) ON DELETE SET NULL`), `uq_observations_payload_hash` (`UNIQUE(payload_hash)`), `ck_observations_protocol_used` (`CHECK(protocol_used IS NULL OR protocol_used IN ('ARP','PING','SNMP','MDNS','MANUAL'))`), `ck_observations_scan_tier` (`CHECK(scan_tier IN ('UNAUTHENTICATED','SNMP','WMI','SSH'))`), `ck_observations_match_confidence_range` (`CHECK(match_confidence IS NULL OR match_confidence BETWEEN 0 AND 100)`), `ck_observations_mac_format` (`CHECK(mac_address IS NULL OR mac_address ~ '^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$')`).
+    - **Columns:** `id SERIAL PK`, `organization_id INTEGER NOT NULL`, `site_id INTEGER NOT NULL`, `agent_id INTEGER NOT NULL`,
+      `device_id INTEGER NULL`, `network_segment_id INTEGER NULL`, `mac_address VARCHAR(17) NULL`, `ip_address VARCHAR(45) NULL`,
+      `hostname VARCHAR(253) NULL`, `payload_hash VARCHAR(64) NOT NULL`, `protocol_used VARCHAR(20) NULL`,
+      `scan_tier VARCHAR(20) NOT NULL DEFAULT 'UNAUTHENTICATED'`, `match_confidence SMALLINT NULL`, `match_method VARCHAR(150) NULL`,
+      `observed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
+    - **Constraints:** `fk_observations_organization` (`-> organization(id) ON DELETE RESTRICT`), `fk_observations_site`
+      (`-> sites(id) ON DELETE RESTRICT`), `fk_observations_agent` (`-> agents(id) ON DELETE RESTRICT`), `fk_observations_device`
+      (`-> devices(id) ON DELETE SET NULL`), `fk_observations_network_segment` (`-> network_segments(id) ON DELETE SET NULL`),
+      `uq_observations_payload_hash` (`UNIQUE(payload_hash)`), `ck_observations_protocol_used` (`CHECK(protocol_used IS NULL OR protocol_used IN ('ARP','PING','SNMP','MDNS','MANUAL'))`),
+      `ck_observations_scan_tier` (`CHECK(scan_tier IN ('UNAUTHENTICATED','SNMP','WMI','SSH'))`), `ck_observations_match_confidence_range`
+      (`CHECK(match_confidence IS NULL OR match_confidence BETWEEN 0 AND 100)`), `ck_observations_mac_format`
+      (`CHECK(mac_address IS NULL OR mac_address ~ '^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$')`).
 
 11. **`device_ports`** — Lifetime port and banner history per device with `is_expected` alert suppression.
     - **Columns:** `id SERIAL PK`, `device_id INTEGER NOT NULL`, `observation_id INTEGER NULL`, `port_number INTEGER NOT NULL`, `protocol VARCHAR(5) NOT NULL`, `service_name VARCHAR(50) NULL`, `banner VARCHAR(500) NULL`, `is_expected BOOLEAN NOT NULL DEFAULT FALSE`, `first_seen TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
     - **Constraints:** `fk_device_ports_device` (`-> devices(id) ON DELETE CASCADE`), `fk_device_ports_observation` (`-> observations(id) ON DELETE SET NULL`), `uq_device_ports_unique` (`UNIQUE(device_id, port_number, protocol)`), `ck_device_ports_port_range` (`CHECK(port_number BETWEEN 0 AND 65535)`), `ck_device_ports_protocol` (`CHECK(protocol IN ('TCP','UDP'))`).
 
 12. **`services`** *(v6.0 `device_services`)* — Active service state per observation.
-    - **Columns:** `id SERIAL PK`, `organization_id INTEGER NOT NULL`, `site_id INTEGER NOT NULL`, `device_id INTEGER NOT NULL`, `observation_id INTEGER NOT NULL`, `port INTEGER NOT NULL`, `protocol VARCHAR(5) NOT NULL`, `service_name VARCHAR(100) NULL`, `banner VARCHAR(500) NULL`, `service_state VARCHAR(10) NOT NULL DEFAULT 'open'`, `is_expected BOOLEAN NOT NULL DEFAULT FALSE`, `first_seen TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
-    - **Constraints:** `fk_services_organization` (`-> organization(id) ON DELETE RESTRICT`), `fk_services_site` (`-> sites(id) ON DELETE RESTRICT`), `fk_services_device` (`-> devices(id) ON DELETE CASCADE`), `fk_services_observation` (`-> observations(id) ON DELETE CASCADE`), `uq_services_unique` (`UNIQUE(observation_id, port, protocol)`), `ck_services_port_range` (`CHECK(port BETWEEN 0 AND 65535)`), `ck_services_protocol` (`CHECK(protocol IN ('TCP','UDP'))`), `ck_services_state` (`CHECK(service_state IN ('open','closed','filtered'))`).
+    - **Columns:** `id SERIAL PK`, `organization_id INTEGER NOT NULL`, `site_id INTEGER NOT NULL`, `device_id INTEGER NOT NULL`,
+      `observation_id INTEGER NOT NULL`, `port INTEGER NOT NULL`, `protocol VARCHAR(5) NOT NULL`, `service_name VARCHAR(100) NULL`,
+      `banner VARCHAR(500) NULL`, `service_state VARCHAR(10) NOT NULL DEFAULT 'open'`, `is_expected BOOLEAN NOT NULL DEFAULT FALSE`,
+      `first_seen TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
+    - **Constraints:** `fk_services_organization` (`-> organization(id) ON DELETE RESTRICT`), `fk_services_site`
+      (`-> sites(id) ON DELETE RESTRICT`), `fk_services_device` (`-> devices(id) ON DELETE CASCADE`), `fk_services_observation`
+      (`-> observations(id) ON DELETE CASCADE`), `uq_services_unique` (`UNIQUE(observation_id, port, protocol)`),
+      `ck_services_port_range` (`CHECK(port BETWEEN 0 AND 65535)`), `ck_services_protocol` (`CHECK(protocol IN ('TCP','UDP'))`),
+      `ck_services_state` (`CHECK(service_state IN ('open','closed','filtered'))`).
 
 13. **`alert_type`** *(`FIX-6.1`: invalid self-referencing FK removed)* — Seeded lookup table (`new_device` [medium], `missing_device` [high], `new_port` [medium]).
     - **Columns:** `id SERIAL PK`, `alert_type_name VARCHAR(60) NOT NULL`, `alert_type_description VARCHAR(300) NOT NULL`, `default_severity VARCHAR(10) NOT NULL DEFAULT 'medium'`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
     - **Constraints:** `uq_alert_type_name` (`UNIQUE(alert_type_name)`), `ck_alert_type_severity` (`CHECK(default_severity IN ('low','medium','high','critical'))`).
 
 14. **`alerts`** *(`FIX-6.2`: trailing comma removed)* — Alert lifecycle events with `resolved_at` state-consistency enforcement.
-    - **Columns:** `id SERIAL PK`, `organization_id INTEGER NOT NULL`, `site_id INTEGER NOT NULL`, `device_id INTEGER NULL`, `observation_id INTEGER NULL`, `alert_type_id INTEGER NOT NULL`, `metadata VARCHAR(1000) NULL`, `severity VARCHAR(10) NOT NULL DEFAULT 'medium'`, `alert_status VARCHAR(15) NOT NULL DEFAULT 'open'`, `alert_message VARCHAR(500) NOT NULL`, `resolved_at TIMESTAMPTZ NULL`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
-    - **Constraints:** `fk_alerts_organization` (`-> organization(id) ON DELETE RESTRICT`), `fk_alerts_site` (`-> sites(id) ON DELETE RESTRICT`), `fk_alerts_device` (`-> devices(id) ON DELETE SET NULL`), `fk_alerts_observation` (`-> observations(id) ON DELETE SET NULL`), `fk_alerts_type` (`-> alert_type(id) ON DELETE RESTRICT`), `ck_alerts_severity` (`CHECK(severity IN ('low','medium','high','critical'))`), `ck_alerts_status` (`CHECK(alert_status IN ('open','acknowledged','resolved'))`), `ck_alerts_resolved_consistency` (`CHECK((alert_status = 'resolved' AND resolved_at IS NOT NULL) OR (alert_status <> 'resolved' AND resolved_at IS NULL))`).
+    - **Columns:** `id SERIAL PK`, `organization_id INTEGER NOT NULL`, `site_id INTEGER NOT NULL`, `device_id INTEGER NULL`,
+      `observation_id INTEGER NULL`, `alert_type_id INTEGER NOT NULL`, `metadata VARCHAR(1000) NULL`, `severity VARCHAR(10) NOT NULL DEFAULT 'medium'`,
+      `alert_status VARCHAR(15) NOT NULL DEFAULT 'open'`, `alert_message VARCHAR(500) NOT NULL`, `resolved_at TIMESTAMPTZ NULL`,
+      `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
+    - **Constraints:** `fk_alerts_organization` (`-> organization(id) ON DELETE RESTRICT`), `fk_alerts_site`
+      (`-> sites(id) ON DELETE RESTRICT`), `fk_alerts_device` (`-> devices(id) ON DELETE SET NULL`), `fk_alerts_observation`
+      (`-> observations(id) ON DELETE SET NULL`), `fk_alerts_type` (`-> alert_type(id) ON DELETE RESTRICT`),
+      `ck_alerts_severity` (`CHECK(severity IN ('low','medium','high','critical'))`), `ck_alerts_status` (`CHECK(alert_status IN ('open','acknowledged','resolved'))`),
+      `ck_alerts_resolved_consistency` (`CHECK((alert_status = 'resolved' AND resolved_at IS NOT NULL) OR (alert_status <> 'resolved' AND resolved_at IS NULL))`).
 
 15. **`analyst_notes`** — Bounded free-text annotations (`<= 300` chars) anchored to at least one target entity.
     - **Columns:** `id SERIAL PK`, `user_id INTEGER NOT NULL`, `alert_id INTEGER NULL`, `device_id INTEGER NULL`, `observation_id INTEGER NULL`, `note VARCHAR(300) NOT NULL`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
@@ -941,7 +1001,10 @@ All tables in Groups 2–6 (and tenant-scoped tables in Group 1) carry `organiza
 
 #### Trigger Reference (LLD Section 6 & v6.0 Audit Triggers)
 
-`fn_set_updated_at()` is a shared PL/pgSQL function (`SECURITY INVOKER SET search_path = ''`) called by `BEFORE UPDATE` triggers on all 8 mutable LLD tables, setting `NEW.updated_at = pg_catalog.now()` (replacing MySQL's `ON UPDATE CURRENT_TIMESTAMP`). `observations` has **no** `updated_at` trigger because it is append-only (the identity engine writes `device_id`, `match_confidence`, and `match_method` once per row).
+`fn_set_updated_at()` is a shared PL/pgSQL function (`SECURITY INVOKER SET search_path = ''`) called by `BEFORE UPDATE`
+triggers on all 8 mutable LLD tables, setting `NEW.updated_at = pg_catalog.now()` (replacing MySQL's `ON UPDATE CURRENT_TIMESTAMP`).
+`observations` has **no** `updated_at` trigger because it is append-only (the identity engine writes `device_id`,
+`match_confidence`, and `match_method` once per row).
 
 | Trigger | Table | Function / Enforcement |
 |---|---|---|
@@ -1017,7 +1080,10 @@ All tables in Groups 2–6 (and tenant-scoped tables in Group 1) carry `organiza
 
 - **Story ID & Links:** `US-1.3` ([GitHub #19](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/19), [#72](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/72), [#80](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/80))
 - **Metadata:** **Owners:** `@nerdsofafeather12`, `@Computer8543`, `@nicholasC03` | **Est/Priority:** 5 pts / P0 | **Remediates:** `TR-01` | **Carrying Cost:** `4.2 < 15.0` (4 contracts)
-- **Acceptance Criteria:** Reorder `schema.sql` topologically across all 17 canonical tables (`organization` through `audit_log`, merging `device_ports`/`services` into `device_services`), create `lanatlas_migrator` and `lanatlas_runtime` (`NOBYPASSRLS`) roles, deduplicate `.sqlfluff`, complete Super-Linter docs ([#80](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/80)), and validate `psql -v ON_ERROR_STOP=1` + `alembic upgrade head` in `ci.yml`.
+- **Acceptance Criteria:** Reorder `schema.sql` topologically across all 17 canonical tables (`organization`
+  through `audit_log`, merging `device_ports`/`services` into `device_services`), create `lanatlas_migrator`
+  and `lanatlas_runtime` (`NOBYPASSRLS`) roles, deduplicate `.sqlfluff`, complete Super-Linter docs ([#80](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/80)),
+  and validate `psql -v ON_ERROR_STOP=1` + `alembic upgrade head` in `ci.yml`.
 - **Domain Primitives:** `DP-DB-TableOrder` (17-table topological DAG), `DP-DB-RolePrivilege` (`lanatlas_migrator` vs `lanatlas_runtime NOBYPASSRLS`).
 - **Frozen Contracts:**
   1. `BoundaryParser` — `parse_ddl_statements`: Parses `schema.sql` into `DP-DB-TableOrder` ensuring zero forward FK references.
@@ -1125,7 +1191,10 @@ All tables in Groups 2–6 (and tenant-scoped tables in Group 1) carry `organiza
 
 - **Story ID & Links:** `US-3.3` ([GitHub #27](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/27), [#40](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/40), [#86](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/86))
 - **Metadata:** **Owners:** `@Computer8543`, `@hetzipickle`, `@neilcar` | **Est/Priority:** 5 pts / P1 | **Remediates:** `TR-15` | **Carrying Cost:** `4.2 < 15.0` (4 contracts)
-- **Acceptance Criteria:** Implement OAuth 2.0/OIDC PKCE login (`users.oauth_provider`, `users.oauth_subject` — zero stored user passwords) with `pwdlib[argon2]==0.2.1` verifier for break-glass admin/verifier tokens, `HttpOnly`/`Secure`/`SameSite=Strict` JWT cookies, and `admin`/`analyst`/`viewer` RBAC middleware; document all controls in `docs/owasp-controls-mapping.md` with zero hardcoded secrets (`gitleaks`).
+- **Acceptance Criteria:** Implement OAuth 2.0/OIDC PKCE login (`users.oauth_provider`, `users.oauth_subject`
+  — zero stored user passwords) with `pwdlib[argon2]==0.2.1` verifier for break-glass admin/verifier tokens,
+  `HttpOnly`/`Secure`/`SameSite=Strict` JWT cookies, and `admin`/`analyst`/`viewer` RBAC middleware; document
+  all controls in `docs/owasp-controls-mapping.md` with zero hardcoded secrets (`gitleaks`).
 - **Domain Primitives:** `DP-Auth-RbacRole` (enum: `admin|analyst|viewer`), `DP-Auth-SessionCookie` (`HttpOnly`, `Secure`, `SameSite=Strict`), `DP-Auth-ReadOnceSecret` (read-once `SensitiveValue` zeroing secret buffer after `.read_once()` and blocking `__repr__`/`__str__`/serialization).
 - **Frozen Contracts:**
   1. `BoundaryParser` — `parse_login_credentials`: Parses OAuth OIDC token or break-glass secret into `DP-Auth-ReadOnceSecret` (`<= 128` bytes) at ingress.
@@ -1354,7 +1423,7 @@ All tables in Groups 2–6 (and tenant-scoped tables in Group 1) carry `organiza
 
 - **Story ID & Links:** `US-6.5` ([GitHub #49](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/49), [#86](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/86))
 - **Metadata:** **Owners:** `@nerdsofafeather12`, `@nicholasC03` | **Est/Priority:** 3 pts / P2 | **Remediates:** `TR-14` | **Carrying Cost:** `4.2 < 15.0` (4 contracts)
-- **Acceptance Criteria:** Enforce printable ASCII regex and HTML stripping on scraped hostnames and service banners in `observation_v1.py`, and implement `workers/cleanup_worker.py` pruning raw observations `>30 days` old.
+- **Acceptance Criteria:** Enforce printable ASCII regular expression and HTML stripping on scraped hostnames and service banners in `observation_v1.py`, and implement `workers/cleanup_worker.py` pruning raw observations `>30 days` old.
 - **Domain Primitives:** `DP-Wire-SanitizedBanner` (printable ASCII `0x20-0x7E` only), `DP-Ret-WindowDays` (`30 days`).
 - **Frozen Contracts:**
   1. `BoundaryParser` — `parse_raw_banner`: Strips non-printable control chars and `<script>` tags in `observation_v1.py`.
@@ -1477,7 +1546,11 @@ All tables in Groups 2–6 (and tenant-scoped tables in Group 1) carry `organiza
 
 - **Story ID & Links:** `US-8.2` ([GitHub #61](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/61), [#62](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/62), [#63](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/63), [#64](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/64), [#84](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/84), [#87](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/87))
 - **Metadata:** **Owners:** `@Computer8543`, `@hetzipickle`, `@nicholasC03` | **Est/Priority:** 3 pts / P2 | **Remediates:** `TR-08`, `TR-19`, `TR-21` | **Carrying Cost:** `4.2 < 15.0` (4 contracts)
-- **Acceptance Criteria:** Validate failure scenarios ([#61](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/61)), `/24` scan performance `<=4.5s` ([#62](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/62)), CLI usability ([#63](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/63)), limitations ([#64](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/64)), formal release cadence ([#84](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/84)), and HLD/LLD sync ([#87](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/87)).
+- **Acceptance Criteria:** Validate failure scenarios ([#61](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/61)),
+  `/24` scan performance `<=4.5s` ([#62](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/62)),
+  CLI usability ([#63](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/63)), limitations ([#64](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/64)),
+  formal release cadence ([#84](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/84)), and HLD/LLD
+  sync ([#87](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/87)).
 - **Domain Primitives:** `DP-Rel-SemVerTag` (release cadence), `DP-Perf-SweepCeiling` (`<=4.5s` per `/24`).
 - **Frozen Contracts:**
   1. `BoundaryParser` — `parse_release_checklist`: Validates HLD/LLD sync, limitations doc, and CLI usability checklist.
@@ -1496,7 +1569,10 @@ All tables in Groups 2–6 (and tenant-scoped tables in Group 1) carry `organiza
 
 ### 6.1 Unified Budget & Free-Tier Resource Allocation
 
-Per [Section 1.2](#12-gate-0-carrying-cost-audit-42--150--000mo-ceiling), the baseline architecture maintains a Gate 0 CCI of **4.2 / 15.0 (PASS)** with zero paid AWS sprawl (`0 aws_nat_gateway`, `0 aws_elasticache_cluster`, `0 aws_dynamodb_table`). The unified resource matrix maintains a `$0.00/mo` ceiling during Months 1–12 and `$3.50–$14.50/mo` post-Free Tier, protected by a **`$5.00` AWS Budgets billing alarm**:
+Per [Section 1.2](#12-gate-0-carrying-cost-audit-42--150--000mo-ceiling), the baseline architecture maintains
+a Gate 0 CCI of **4.2 / 15.0 (PASS)** with zero paid AWS sprawl (`0 aws_nat_gateway`, `0 aws_elasticache_cluster`,
+`0 aws_dynamodb_table`). The unified resource matrix maintains a `$0.00/mo` ceiling during Months 1–12 and
+`$3.50–$14.50/mo` post-Free Tier, protected by a **`$5.00` AWS Budgets billing alarm**:
 
 | Service / Component | Allocation & Configuration | Months 1–12 (Free Tier) | Post-Free Tier Estimate |
 |---|---|---|---|
@@ -1511,7 +1587,12 @@ Per [Section 1.2](#12-gate-0-carrying-cost-audit-42--150--000mo-ceiling), the ba
 ### 6.2 Bi-Weekly Sprint Cadence & WIP=1 Cap
 
 - **Cadence & Ownership:** Engineering executes on bi-weekly sprints led by `@Computer8543` across 6 active Cloud Security Office Hours (CSOH) contributors.
-- **Sprint 0 72-Hour Stabilization Gate:** Before Sprint 1 opens, Sprint 0 clears all 6 active In-Progress issues ([#7](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/7), [#17](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/17), [#19](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/19), [#72](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/72), [#76](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/76), [#80](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/80)) inside a 72-hour gate to eliminate repository drift, align devcontainer manifests, and establish the 17-table PostgreSQL 16 schema.
+- **Sprint 0 72-Hour Stabilization Gate:** Before Sprint 1 opens, Sprint 0 clears all 6 active In-Progress
+  issues ([#7](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/7), [#17](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/17),
+  [#19](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/19), [#72](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/72),
+  [#76](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/76), [#80](https://github.com/CloudSecurityOfficeHours/LANAtlas/issues/80))
+  inside a 72-hour gate to eliminate repository drift, align devcontainer manifests, and establish the 17-table
+  PostgreSQL 16 schema.
 - **Strict WIP=1 Limit:** Contributors are capped at **1 active In-Progress user story per contributor** at any time to prevent context-switching overhead and preserve deterministic gate verification.
 
 ### 6.3 Physical Break-Glass Sovereignty
@@ -1605,8 +1686,17 @@ GitHub Actions:                     ├──▶ code-quality (PR + main) ──
 
 - **Parallel PR & `main` Gate Jobs (`code-quality`, `security-scan`, `test`):** Run concurrently on every `pull_request` and `push` targeting `main` so fast static checks fail in seconds without waiting for slower container-backed test suites:
   - **`code-quality` (`timeout-minutes: 10`):** Runs `ruff check .` and `mypy .` (static analysis only—no application code executes).
-  - **`security-scan` (`timeout-minutes: 15`, `permissions: contents: read, security-events: write`):** Runs `pip-audit --strict -r requirements.txt` for dependency CVEs, `gitleaks/gitleaks-action@v2` across full git history (`fetch-depth: 0`), `Super Linter` (`VALIDATE_ALL_CODEBASE: false` on PR diffs; `super-linter/slim@v7` / `super-linter/super-linter@v6`) for multi-language linting (SQL via `sqlfluff`, shell scripts via `shellcheck`, YAML, Markdown), and `hadolint/hadolint-action@v3.1.0` for deep `Dockerfile` inspection. *(Note: Dependabot also runs weekly in the background via `.github/dependabot.yml` across `pip` and `github-actions` ecosystems.)*
-  - **`test` (`timeout-minutes: 15`):** Spins up a production-parity `postgres:16` CI service container with `pg_isready` healthchecks (eliminating SQLite behavioral drift), validates the topologically ordered 17-table schema (`lanatlas_migrator` vs. `lanatlas_runtime` with `NOBYPASSRLS`) via `psql -v ON_ERROR_STOP=1` and `alembic upgrade head`, and executes `pytest --cov=app --cov-fail-under=80` *(the `80%` floor is a template threshold to calibrate against measured coverage)*.
+  - **`security-scan` (`timeout-minutes: 15`, `permissions: contents: read, security-events: write`):** Runs
+    `pip-audit --strict -r requirements.txt` for dependency CVEs, `gitleaks/gitleaks-action@v2` across full
+    Git history (`fetch-depth: 0`), `Super Linter` (`VALIDATE_ALL_CODEBASE: false` on PR diffs; `super-linter/slim@v7`
+    / `super-linter/super-linter@v6`) for multi-language linting (SQL via `sqlfluff`, shell scripts via `shellcheck`,
+    YAML, Markdown), and `hadolint/hadolint-action@v3.1.0` for deep `Dockerfile` inspection. *(Note: Dependabot
+    also runs weekly in the background via `.github/dependabot.yml` across `pip` and `github-actions` ecosystems.)*
+  - **`test` (`timeout-minutes: 15`):** Spins up a production-parity `postgres:16` CI service container with
+    `pg_isready` healthchecks (eliminating SQLite behavioral drift), validates the topologically ordered 17-table
+    schema (`lanatlas_migrator` vs. `lanatlas_runtime` with `NOBYPASSRLS`) via `psql -v ON_ERROR_STOP=1` and
+    `alembic upgrade head`, and executes `pytest --cov=app --cov-fail-under=80` *(the `80%` floor is a template
+    threshold to calibrate against measured coverage)*.
 - **Main-Gated Delivery (`build-and-push`, `timeout-minutes: 15`):** Executes **only** on `refs/heads/main` after all three upstream jobs succeed (`needs: [code-quality, security-scan, test]`). Uses short-lived GitHub OIDC tokens (`id-token: write`, `aws-actions/configure-aws-credentials@v4`) to authenticate to AWS, builds the Docker image tagged with `${{ github.sha }}`, and pushes it to AWS ECR.
 - **Supply Chain & Dependency Scope:** As noted in `README.md`, Super-Linter alone does **not** close dependency CVE scanning, hash verification, signed commits, or artifact signing; `pip-audit --strict` is enforced in CI to guarantee zero unresolved CVEs.
 
@@ -1617,11 +1707,11 @@ GitHub Actions:                     ├──▶ code-quality (PR + main) ──
 | **GitHub Actions** | Platform | Orchestrates the entire CI/CD workflow on every PR and push to `main`, reporting pass/fail status checks. | Code is already hosted on GitHub; zero extra platform or account management. | [GitHub Actions Docs](https://docs.github.com/actions) |
 | **`ruff`** | Code Quality (`code-quality`) | Fast Python linter checking style, unused imports, formatting, and bug-prone patterns without executing code. | Written in Rust; replaces multiple separate Python linting dependencies with one fast tool. | [Astral Ruff Docs](https://docs.astral.sh/ruff) |
 | **`mypy`** | Code Quality (`code-quality`) | Static type checker verifying Python type hints consistently across the codebase (`mypy --strict`). | Catches type mismatches in seconds during CI before slower DB-backed tests run or bugs reach production. | [mypy Docs](https://mypy.readthedocs.io) |
-| **`Super Linter`** | Security & Quality (`security-scan`) | Bundles linters for non-Python repository files (YAML, shell scripts via `shellcheck`, SQL via `sqlfluff`, Markdown). | Covers multi-language repo hygiene in a single step rather than maintaining separate per-language actions. | [Super-Linter Repo](https://github.com/super-linter/super-linter) |
-| **`Hadolint`** | Security & Quality (`security-scan`) | Specialist `Dockerfile` linter checking container best practices (e.g., non-root user, base image patterns). | Provides deeper, Dockerfile-specific rule coverage than general-purpose linters. | [Hadolint Repo](https://github.com/hadolint/hadolint) |
-| **`pip-audit`** | Dependency Security (`security-scan`) | Scans `requirements.txt` against public CVE databases; `--strict` fails builds on any known vulnerability. | Maintained by PyPA; enforces a hard build-time gate on third-party Python dependencies. | [PyPA pip-audit Repo](https://github.com/pypa/pip-audit) |
+| **`Super Linter`** | Security & Quality (`security-scan`) | Bundles linters for non-Python repository files (YAML, shell scripts via `shellcheck`, SQL via `sqlfluff`, Markdown). | Covers multi-language repository hygiene in a single step rather than maintaining separate per-language actions. | [Super-Linter repository](https://github.com/super-linter/super-linter) |
+| **`Hadolint`** | Security & Quality (`security-scan`) | Specialist `Dockerfile` linter checking container best practices (e.g., non-root user, base image patterns). | Provides deeper, Dockerfile-specific rule coverage than general-purpose linters. | [Hadolint repository](https://github.com/hadolint/hadolint) |
+| **`pip-audit`** | Dependency Security (`security-scan`) | Scans `requirements.txt` against public CVE databases; `--strict` fails builds on any known vulnerability. | Maintained by PyPA; enforces a hard build-time gate on third-party Python dependencies. | [PyPA pip-audit repository](https://github.com/pypa/pip-audit) |
 | **`Dependabot`** | Dependency Security (Scheduled) | Background GitHub service scanning `pip` and `github-actions` weekly and opening PRs for safer versions. | Complements `pip-audit` by monitoring continuously between pushes and proposing ready-to-review fix PRs. | [GitHub Dependabot Docs](https://docs.github.com/code-security/dependabot) |
-| **`Gitleaks`** | Secrets Scanning (`security-scan`) | Scans diffs and full git commit history (`fetch-depth: 0`) for leaked API keys, passwords, and high-entropy tokens. | Secrets committed and later "deleted" remain in git history; Gitleaks catches historical leaks before merge. | [Gitleaks Repo](https://github.com/gitleaks/gitleaks) |
+| **`Gitleaks`** | Secrets Scanning (`security-scan`) | Scans diffs and full Git commit history (`fetch-depth: 0`) for leaked API keys, passwords, and high-entropy tokens. | Secrets committed and later "deleted" remain in Git history; Gitleaks catches historical leaks before merge. | [Gitleaks repository](https://github.com/gitleaks/gitleaks) |
 | **`pytest` / `pytest-cov`** | Testing (`test`) | Runs automated unit/integration test suites and enforces minimum code execution coverage. | Proves application logic actually works against real inputs rather than relying on static checks alone. | [pytest Docs](https://docs.pytest.org) |
 | **PostgreSQL CI Service** | Testing (`test`) | Spins up an ephemeral `postgres:16` service container with `pg_isready` healthchecks inside the CI job. | Tests run against the same PostgreSQL engine used in AWS RDS, avoiding SQLite behavioral discrepancies. | [PostgreSQL Docs](https://www.postgresql.org/docs) |
 | **`Alembic`** | Testing (`test`) | Executes versioned SQLAlchemy database schema migrations (`alembic upgrade head`) against the fresh Postgres container. | Verifies that production migration scripts apply cleanly before application tests execute. | [Alembic Docs](https://alembic.sqlalchemy.org) |
@@ -1648,12 +1738,12 @@ A **gate** fails the build and blocks merge; an **advisory** check reports findi
 | Control | Job | Rollout Status | Enforcement Policy |
 |---|---|---|---|
 | `ruff` / `mypy` | `code-quality` | **Implemented** | **Hard gate immediately** — cheap to satisfy and keeps type/style errors out of code review. |
-| `Gitleaks` | `security-scan` | **Implemented** | **Hard gate immediately** — leaked credentials in repo history carry no acceptable adjustment period. |
+| `Gitleaks` | `security-scan` | **Implemented** | **Hard gate immediately** — leaked credentials in repository history carry no acceptable adjustment period. |
 | `pip-audit --strict` | `security-scan` | **Planned** | **Hard gate from day one** — unpatched CVEs do not become safer by ignoring them. |
 | `Super Linter` | `security-scan` | **Partial** | **Advisory for 1–2 sprints** while clearing existing backlog findings, then flip to hard gate. |
 | `Hadolint` | `security-scan` | **Planned** | **Advisory for 1–2 sprints** while clearing existing Dockerfile findings, then flip to hard gate. |
 | `pytest` + coverage floor | `test` | **Implemented** | **Hard gate** — calibrate `--cov-fail-under` to an agreed team target rather than defaulting blindly. |
-| `build-and-push` OIDC gating | `build-and-push` | **Not Started** | **Main-only gate** — requires `github-actions-ecr-push` IAM trust policy scoped to repo + `main`. |
+| `build-and-push` OIDC gating | `build-and-push` | **Not Started** | **Main-only gate** — requires `github-actions-ecr-push` IAM trust policy scoped to repository + `main`. |
 
 #### Suggested Build Order
 
@@ -1671,7 +1761,7 @@ Build and merge one job at a time so each stage is proven green before downstrea
 - **Mutable Action version tags:** Avoid leaving third-party Actions pinned to mutable tags (`@v2`, `@v6`) once the pipeline stabilizes; pin to immutable commit SHAs so a compromised upstream tag cannot alter workflow behavior.
 - **`pull_request_target` with untrusted PR code:** Never use `pull_request_target` when checking out untrusted PR code alongside secrets access, as it can leak secrets to malicious forks. Use plain `pull_request`.
 - **Omitting `timeout-minutes`:** Set explicit `timeout-minutes` on every job so a hung step (such as a database healthcheck that never passes) fails fast instead of burning CI runner minutes indefinitely.
-- **Shallow checkout for `Gitleaks`:** Always set `fetch-depth: 0` on `actions/checkout` for `Gitleaks`. Without full git history, a secret introduced several commits back and "removed" in a later commit will slip past the scan.
+- **Shallow checkout for `Gitleaks`:** Always set `fetch-depth: 0` on `actions/checkout` for `Gitleaks`. Without full Git history, a secret introduced several commits back and "removed" in a later commit will slip past the scan.
 
 ### 7.7 Verification Harness (verify_lan_atlas_v5.py)
 

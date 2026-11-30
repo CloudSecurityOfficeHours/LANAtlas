@@ -1,0 +1,8 @@
+[MAIN]
+# Cloud imports start at app. Resolve legacy apps modules from the repository root.
+source-roots=LanAtlasv5/cloud/app,LanAtlasv5/cloud,.
+jobs=0
+
+[MESSAGES CONTROL]
+# Super-Linter does not install the project's runtime dependencies.
+disable=import-error

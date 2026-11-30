@@ -15,7 +15,8 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 
-def insert_device(
+# Keep named database fields explicit at this repository boundary.
+def insert_device(  # pylint: disable=too-many-arguments
     db: Connection,
     organization_id: int,
     site_id: int,
@@ -37,7 +38,9 @@ def insert_device(
     using ON CONFLICT against the named unique constraint from the
     schema (uq_devices_fingerprint_per_site).
     """
-    row = db.execute(text("""
+    row = db.execute(
+        text(
+            """
         INSERT INTO devices (
             organization_id, site_id, fingerprint_hash, primary_mac,
             vendor_name, device_type, classification_source,
@@ -52,48 +55,67 @@ def insert_device(
         ON CONFLICT ON CONSTRAINT uq_devices_fingerprint_per_site
         DO NOTHING
         RETURNING id
-    """), {
-        "organization_id": organization_id,
-        "site_id": site_id,
-        "fingerprint_hash": fingerprint_hash,
-        "primary_mac": primary_mac,
-        "vendor_name": vendor_name,
-        "device_type": device_type,
-        "classification_source": classification_source,
-        "missing_threshold_hours": missing_threshold_hours,
-        "identity_strength": identity_strength,
-        "is_authorized": is_authorized,
-    }).fetchone()
+    """
+        ),
+        {
+            "organization_id": organization_id,
+            "site_id": site_id,
+            "fingerprint_hash": fingerprint_hash,
+            "primary_mac": primary_mac,
+            "vendor_name": vendor_name,
+            "device_type": device_type,
+            "classification_source": classification_source,
+            "missing_threshold_hours": missing_threshold_hours,
+            "identity_strength": identity_strength,
+            "is_authorized": is_authorized,
+        },
+    ).fetchone()
 
     if row is not None:
         return row.id
 
     # ON CONFLICT fired — the device already exists. Fetch its id.
     existing = fetch_by_fingerprint(db, organization_id, site_id, fingerprint_hash)
+    if existing is None:
+        raise LookupError("Device disappeared after the fingerprint conflict")
     return existing["id"]
 
 
 def fetch_by_fingerprint(
     db: Connection, organization_id: int, site_id: int, fingerprint_hash: str
 ) -> dict | None:
-    row = db.execute(text("""
+    """Find the device ID for the given tenant, site, and fingerprint."""
+    result = db.execute(
+        text(
+            """
         SELECT id FROM devices
         WHERE organization_id = :organization_id
           AND site_id = :site_id
           AND fingerprint_hash = :fingerprint_hash
-    """), {
-        "organization_id": organization_id,
-        "site_id": site_id,
-        "fingerprint_hash": fingerprint_hash,
-    }).fetchone()
-    return dict(row._mapping) if row else None
+    """
+        ),
+        {
+            "organization_id": organization_id,
+            "site_id": site_id,
+            "fingerprint_hash": fingerprint_hash,
+        },
+    )
+    row = result.mappings().fetchone()
+    return dict(row) if row else None
 
 
 def get_device(db: Connection, device_id: int) -> dict | None:
-    row = db.execute(text("""
+    """Read a device by ID, returning None when it does not exist."""
+    result = db.execute(
+        text(
+            """
         SELECT * FROM devices WHERE id = :device_id
-    """), {"device_id": device_id}).fetchone()
-    return dict(row._mapping) if row else None
+    """
+        ),
+        {"device_id": device_id},
+    )
+    row = result.mappings().fetchone()
+    return dict(row) if row else None
 
 
 def update_identity(db: Connection, device_id: int, identity_strength: int) -> None:
@@ -104,16 +126,21 @@ def update_identity(db: Connection, device_id: int, identity_strength: int) -> N
     updated_at is maintained automatically by the fn_set_updated_at
     trigger on this table — do not set it here.
     """
-    db.execute(text("""
+    db.execute(
+        text(
+            """
         UPDATE devices
         SET identity_strength = :identity_strength,
             last_seen = NOW(),
             seen_count = seen_count + 1
         WHERE id = :device_id
-    """), {
-        "identity_strength": identity_strength,
-        "device_id": device_id,
-    })
+    """
+        ),
+        {
+            "identity_strength": identity_strength,
+            "device_id": device_id,
+        },
+    )
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -125,6 +152,7 @@ def update_identity(db: Connection, device_id: int, identity_strength: int) -> N
 # AuditEvent via repositories/audit.py.
 # ─────────────────────────────────────────────────────────────────────
 
+
 def rename_device(db: Connection, device_id: int, new_name: str) -> dict:
     """
     Updates friendly_name. Returns {'before': ..., 'after': ...} so the
@@ -134,28 +162,38 @@ def rename_device(db: Connection, device_id: int, new_name: str) -> dict:
     construction stays in services/.
     """
     before = get_device(db, device_id)
-    db.execute(text("""
+    db.execute(
+        text(
+            """
         UPDATE devices SET friendly_name = :new_name WHERE id = :device_id
-    """), {"new_name": new_name, "device_id": device_id})
+    """
+        ),
+        {"new_name": new_name, "device_id": device_id},
+    )
     after = get_device(db, device_id)
     return {"before": before, "after": after}
 
 
 def delete_device(db: Connection, device_id: int) -> dict:
+    """Delete a device and return its snapshots for audit logging."""
     before = get_device(db, device_id)
-    db.execute(text("DELETE FROM devices WHERE id = :device_id"), {"device_id": device_id})
+    db.execute(
+        text("DELETE FROM devices WHERE id = :device_id"), {"device_id": device_id}
+    )
     return {"before": before, "after": None}
- 
- 
+
+
 def find_overdue(db: Connection, business_hours_only: bool = False) -> list[dict]:
     """Return devices not seen within their missing_threshold_hours window.
- 
+
     If business_hours_only is True, only devices whose site is currently
     inside its business hours and business days (in the site's own
     timezone) are returned.
     """
-    rows = db.execute(
-        text("""
+    rows = (
+        db.execute(
+            text(
+                """
             SELECT d.id, d.organization_id, d.site_id, d.last_seen,
                    d.missing_threshold_hours
             FROM devices d
@@ -175,8 +213,11 @@ def find_overdue(db: Connection, business_hours_only: bool = False) -> list[dict
                           = ANY(string_to_array(s.business_days, ','))
                   )
               )
-        """),
-        {"business_hours_only": business_hours_only},
-    ).fetchall()
-    return [dict(row._mapping) for row in rows]
- 
+        """
+            ),
+            {"business_hours_only": business_hours_only},
+        )
+        .mappings()
+        .fetchall()
+    )
+    return [dict(row) for row in rows]

@@ -17,9 +17,13 @@ Usage:
     db = get_test_db()
 """
 
+# Keep the existing filename for this legacy SQLite module.
+# pylint: disable=invalid-name
+
 import os
 import sqlite3
 from contextlib import contextmanager
+
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -31,6 +35,7 @@ load_dotenv()
 # Read from .env — expected format: sqlite:///data/lanatlas.db
 # Falls back to a safe default if not set
 _RAW_URL = os.getenv("DATABASE_URL", "sqlite:///data/lanatlas.db")
+
 
 def _parse_sqlite_path(url: str) -> str:
     """
@@ -45,7 +50,7 @@ def _parse_sqlite_path(url: str) -> str:
             "When migrating to MySQL/PostgreSQL, update db.py to handle "
             "the new connection string format."
         )
-    return url[len("sqlite:///"):]
+    return url[len("sqlite:///") :]
 
 
 _DB_PATH = _parse_sqlite_path(_RAW_URL)
@@ -54,6 +59,7 @@ _DB_PATH = _parse_sqlite_path(_RAW_URL)
 # ─────────────────────────────────────────
 # Connection Setup
 # ─────────────────────────────────────────
+
 
 def _configure(connection: sqlite3.Connection) -> sqlite3.Connection:
     """
@@ -71,6 +77,7 @@ def _configure(connection: sqlite3.Connection) -> sqlite3.Connection:
 # ─────────────────────────────────────────
 # Public Interface
 # ─────────────────────────────────────────
+
 
 @contextmanager
 def get_db():

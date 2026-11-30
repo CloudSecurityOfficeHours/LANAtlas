@@ -1,8 +1,10 @@
-# cloud/app/workers/alert_worker.py
-from sqlalchemy.engine import Connection
+"""Worker for missing device alerts."""
 
-from repositories import alerts as alert_repo
+# The alerts repository is planned in LanAtlasv5/docs/structure-new.md.
+# pylint: disable-next=no-name-in-module
+from repositories import alerts as alert_repo  # type: ignore[attr-defined]
 from repositories import devices as device_repo
+from sqlalchemy.engine import Connection
 
 
 def check_missing_devices(db: Connection) -> int:
