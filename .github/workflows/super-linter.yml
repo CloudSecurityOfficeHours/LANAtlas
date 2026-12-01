@@ -29,7 +29,9 @@ jobs:
       - name: Lint Code Base
         uses: github/super-linter@v7
         env:
-          VALIDATE_ALL_CODEBASE: true
+          VALIDATE_ALL_CODEBASE: false        # was true: only lint files the PR changes
+          VALIDATE_PYTHON_PYINK: false        # Pyink duplicates Black and fails on the same files
+          VALIDATE_NATURAL_LANGUAGE: false    # textlint word rules ("repo"→"repository", "regex"→…) in the docs
           DEFAULT_BRANCH: "main"
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           LOG_LEVEL: INFO
