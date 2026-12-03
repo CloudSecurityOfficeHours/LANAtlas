@@ -22,13 +22,12 @@ scenarios, adapted for PostgreSQL:
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import text
-
 from repositories import devices as device_repo
 from repositories import observations as observation_repo
 from repositories import signals as signal_repo
 from services import identity as identity_service
 from services.deduplication import compute_payload_hash
+from sqlalchemy import text
 
 # pylint: disable=missing-function-docstring
 
@@ -317,3 +316,51 @@ def test_duplicate_observation_idempotent(db):
     assert existing["device_id"] == result1["device_id"]
     assert device_count == 1
     assert duplicate_signal_rows == 0
+<<<<<<< HEAD
+=======
+
+# ─────────────────────────────────────────────────────────────────────
+# Phase 2 — Confidence Ceiling on UNAUTHENTICATED scans
+# ─────────────────────────────────────────────────────────────────────
+
+def test_unauthenticated_non_matching_anchor_respects_ceiling(db):
+    """UNAUTHENTICATED scan matching on MAC only with differing SNMP_SYSDESCR must not auto-link or exceed 65."""
+    ctx = seed_org_site_agent(db)
+
+    obs1 = seed_observation(db, ctx, {
+        "mac_address": "11:22:33:44:55:66",
+        "scan_tier": "UNAUTHENTICATED",
+    })
+    identity_service.resolve_observation(db, obs1)
+
+    obs2 = seed_observation(db, ctx, {
+        "mac_address": "11:22:33:44:55:66",
+        "snmp_sysdescr": "Incoming-Different-SysDescr",
+        "scan_tier": "UNAUTHENTICATED",
+    })
+    result2 = identity_service.resolve_observation(db, obs2)
+
+    assert result2["action"] != "linked"
+    assert result2["match_confidence"] <= 65
+
+
+def test_unauthenticated_matching_anchor_still_capped_at_65(db):
+    """Matching anchor on an UNAUTHENTICATED scan must still stay capped at 65 and not auto-link."""
+    ctx = seed_org_site_agent(db)
+
+    obs1 = seed_observation(db, ctx, {
+        "mac_address": "22:33:44:55:66:77",
+        "snmp_sysdescr": "Edge-Switch-SysDescr",
+        "scan_tier": "UNAUTHENTICATED",
+    })
+    identity_service.resolve_observation(db, obs1)
+
+    obs2 = seed_observation(db, ctx, {
+        "mac_address": "22:33:44:55:66:77",
+        "snmp_sysdescr": "Edge-Switch-SysDescr",
+        "scan_tier": "UNAUTHENTICATED",
+    })
+    result2 = identity_service.resolve_observation(db, obs2)
+
+    assert result2["action"] != "linked"
+    assert result2["match_confidence"] <= 65
