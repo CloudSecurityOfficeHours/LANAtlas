@@ -7,7 +7,7 @@ sqlalchemy==2.0.52
 alembic==1.18.4
 
 # Validation / settings
-pydantic==2.13.4
+pydantic==2.14.4
 python-dotenv==1.2.2  
 
 # HTTP / networking
