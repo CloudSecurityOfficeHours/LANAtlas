@@ -210,6 +210,89 @@ def update_signals(db, device_id: int, observation: dict, incoming_signals: dict
     return strength
 
 
+def _select_best_candidate(
+    db,
+    candidates: list[dict],
+    incoming_signals: dict[str, str],
+    confidence_ceiling: int,
+) -> tuple[dict | None, int, list[str]]:
+    """
+    Finds the highest-scoring matching candidate for incoming signals
+    and enforces the scan tier's confidence ceiling as the final cap.
+    """
+    best_match: dict | None = None
+    best_score = 0
+    best_method: list[str] = []
+
+    for candidate in candidates:
+        candidate_signals = signal_repo.load_signals(db, candidate["device_id"])
+        matched_types = [
+            s for s, val in incoming_signals.items()
+            if val in candidate_signals.get(s, [])
+        ]
+        raw_score = score_candidate(incoming_signals, candidate_signals)
+        capped_score = min(raw_score, confidence_ceiling)
+
+        if capped_score > best_score:
+            best_score = capped_score
+            best_match = candidate
+            best_method = matched_types
+
+    return best_match, min(best_score, confidence_ceiling), best_method
+
+
+def _apply_match_outcome(
+    db,
+    observation: dict,
+    incoming_signals: dict[str, str],
+    best_match: dict | None,
+    score: int,
+    match_method: str,
+    incoming_has_anchor: bool,
+) -> dict:
+    """
+    Applies confidence thresholds to link an observation to an existing
+    device, send it to review, or create a new device.
+    """
+    if (
+        best_match is not None
+        and score >= CONFIDENCE_THRESHOLDS["HIGH"]
+        and incoming_has_anchor
+    ):
+        device_id = best_match["device_id"]
+        observation_repo.link(db, observation["id"], device_id, score, match_method)
+        update_signals(db, device_id, observation, incoming_signals)
+        return {
+            "device_id":        device_id,
+            "match_confidence": score,
+            "match_method":     match_method,
+            "action":           "linked",
+        }
+
+    if score >= CONFIDENCE_THRESHOLDS["MEDIUM"]:
+        if best_match is not None:
+            update_signals(db, best_match["device_id"], observation, incoming_signals)
+            device_id = best_match["device_id"]
+        else:
+            device_id = create_device(db, observation, incoming_signals, authorized=False)
+        observation_repo.link(db, observation["id"], device_id, score, match_method)
+        return {
+            "device_id":        device_id,
+            "match_confidence": score,
+            "match_method":     match_method,
+            "action":           "review",
+        }
+
+    device_id = create_device(db, observation, incoming_signals, authorized=False)
+    observation_repo.link(db, observation["id"], device_id, 0, "NONE")
+    return {
+        "device_id":        device_id,
+        "match_confidence": 0,
+        "match_method":     "NONE",
+        "action":           "created",
+    }
+
+
 def resolve_observation(db, observation: dict) -> dict:
     """
     Given an observation, finds the best matching device or creates a
@@ -241,77 +324,17 @@ def resolve_observation(db, observation: dict) -> dict:
     confidence_ceiling = get_confidence_ceiling(observation)
     incoming_has_anchor = is_hardware_anchored(list(incoming_signals.keys()))
 
-    best_match: dict | None = None
-    best_score = 0
-    best_method: list[str] = []
-
-    for candidate in candidates:
-        candidate_signals = signal_repo.load_signals(db, candidate["device_id"])
-        raw_score = score_candidate(incoming_signals, candidate_signals)
-        score = min(raw_score, confidence_ceiling)
-
-        matched_types = [
-            s for s in incoming_signals
-            if incoming_signals[s] in candidate_signals.get(s, [])
-        ]
-        if score > best_score:
-            best_score = score
-            best_match = candidate
-            best_method = matched_types
-
-    # If the incoming observation carries a hardware anchor not yet
-    # stored on the candidate, add its weight — it is new evidence of
-    # identity even though the candidate hasn't confirmed it before.
-    # Anchors already in best_method were counted by score_candidate(), so
-    # only genuinely new anchors earn the bonus, and the result still
-    # respects the scan tier's confidence ceiling.
-    if incoming_has_anchor and best_match is not None:
-        new_anchors = [
-            s for s in incoming_signals
-            if s in HARDWARE_ANCHORED_SIGNALS and s not in best_method
-        ]
-        if new_anchors:
-            anchor_bonus = max(SIGNAL_WEIGHTS[s] for s in new_anchors)
-            best_score = min(best_score + anchor_bonus, confidence_ceiling)
-
+    best_match, best_score, best_method = _select_best_candidate(
+        db, candidates, incoming_signals, confidence_ceiling
+    )
     match_method = "+".join(best_method) if best_method else "NONE"
 
-    # HIGH confidence + hardware anchor in the incoming observation -> auto-link
-    if (
-        best_match is not None
-        and best_score >= CONFIDENCE_THRESHOLDS["HIGH"]
-        and incoming_has_anchor
-    ):
-        device_id = best_match["device_id"]
-        observation_repo.link(db, observation["id"], device_id, best_score, match_method)
-        update_signals(db, device_id, observation, incoming_signals)
-        return {
-            "device_id":        device_id,
-            "match_confidence": best_score,
-            "match_method":     match_method,
-            "action":           "linked",
-        }
-
-    elif best_score >= CONFIDENCE_THRESHOLDS["MEDIUM"]:
-        if best_match is not None:
-            update_signals(db, best_match["device_id"], observation, incoming_signals)
-            device_id = best_match["device_id"]
-        else:
-            device_id = create_device(db, observation, incoming_signals, authorized=False)
-        observation_repo.link(db, observation["id"], device_id, best_score, match_method)
-        return {
-            "device_id":        device_id,
-            "match_confidence": best_score,
-            "match_method":     match_method,
-            "action":           "review",
-        }
-
-    else:
-        device_id = create_device(db, observation, incoming_signals, authorized=False)
-        observation_repo.link(db, observation["id"], device_id, 0, "NONE")
-        return {
-            "device_id":        device_id,
-            "match_confidence": 0,
-            "match_method":     "NONE",
-            "action":           "created",
-        }
+    return _apply_match_outcome(
+        db=db,
+        observation=observation,
+        incoming_signals=incoming_signals,
+        best_match=best_match,
+        score=best_score,
+        match_method=match_method,
+        incoming_has_anchor=incoming_has_anchor,
+    )
