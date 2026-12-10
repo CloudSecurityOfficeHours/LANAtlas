@@ -29,7 +29,7 @@ jobs:
       - name: Run mypy
         run: |
           if find . -name '*.py' -not -path './.git/*' | grep -q .; then
-            mypy .
+            mypy --config-file .github/linters/.mypy.ini .
           else
             echo "No Python source files yet; skipping mypy."
           fi
