@@ -20,21 +20,22 @@ scenarios, adapted for PostgreSQL:
 """
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-import pytest
 from sqlalchemy import text
 
+from repositories import devices as device_repo
+from repositories import observations as observation_repo
+from repositories import signals as signal_repo
 from services import identity as identity_service
 from services.deduplication import compute_payload_hash
-from repositories import devices as device_repo
-from repositories import signals as signal_repo
-from repositories import observations as observation_repo
 
+# pylint: disable=missing-function-docstring
 
 # ─────────────────────────────────────────────────────────────────────
 # Helpers
 # ─────────────────────────────────────────────────────────────────────
+
 
 def seed_org_site_agent(db) -> dict:
     """
@@ -42,19 +43,40 @@ def seed_org_site_agent(db) -> dict:
     observations and devices: one organization, one site, one agent.
     Returns their ids so a test can build observations against them.
     """
-    org_id = db.execute(text("""
+    org_id = (
+        db.execute(
+            text("""
         INSERT INTO organization (slug) VALUES (:slug) RETURNING id
-    """), {"slug": f"test-org-{uuid.uuid4().hex[:8]}"}).fetchone().id
+    """),
+            {"slug": f"test-org-{uuid.uuid4().hex[:8]}"},
+        )
+        .fetchone()
+        .id
+    )
 
-    site_id = db.execute(text("""
+    site_id = (
+        db.execute(
+            text("""
         INSERT INTO sites (organization_id, site_name)
         VALUES (:org_id, :name) RETURNING id
-    """), {"org_id": org_id, "name": "Test Site"}).fetchone().id
+    """),
+            {"org_id": org_id, "name": "Test Site"},
+        )
+        .fetchone()
+        .id
+    )
 
-    agent_id = db.execute(text("""
+    agent_id = (
+        db.execute(
+            text("""
         INSERT INTO agents (site_id, agent_name, api_key_hash)
         VALUES (:site_id, 'test-agent', :key_hash) RETURNING id
-    """), {"site_id": site_id, "key_hash": "x" * 64}).fetchone().id
+    """),
+            {"site_id": site_id, "key_hash": "x" * 64},
+        )
+        .fetchone()
+        .id
+    )
 
     return {"organization_id": org_id, "site_id": site_id, "agent_id": agent_id}
 
@@ -68,22 +90,23 @@ def seed_observation(db, ctx: dict, overrides: dict | None = None) -> dict:
     overrides = overrides or {}
     defaults = {
         "organization_id": ctx["organization_id"],
-        "site_id":         ctx["site_id"],
-        "agent_id":        ctx["agent_id"],
-        "mac_address":     "AA:BB:CC:DD:EE:FF",
-        "ip_address":      "192.168.1.100",
-        "hostname":        None,
-        "hardware_uuid":   None,
-        "serial":          None,
-        "open_ports":      None,
-        "protocol_used":   "ARP",
-        "scan_tier":       "UNAUTHENTICATED",
-        "observed_at":     datetime.now(timezone.utc),
+        "site_id": ctx["site_id"],
+        "agent_id": ctx["agent_id"],
+        "mac_address": "AA:BB:CC:DD:EE:FF",
+        "ip_address": "192.168.1.100",
+        "hostname": None,
+        "hardware_uuid": None,
+        "serial": None,
+        "open_ports": None,
+        "protocol_used": "ARP",
+        "scan_tier": "UNAUTHENTICATED",
+        "observed_at": datetime.now(UTC),
     }
     obs = {**defaults, **overrides}
     obs["payload_hash"] = compute_payload_hash(obs)
 
-    row = db.execute(text("""
+    row = db.execute(
+        text("""
         INSERT INTO observations (
             organization_id, site_id, agent_id, mac_address, ip_address,
             hostname, payload_hash, protocol_used, scan_tier, observed_at
@@ -91,7 +114,9 @@ def seed_observation(db, ctx: dict, overrides: dict | None = None) -> dict:
             :organization_id, :site_id, :agent_id, :mac_address, :ip_address,
             :hostname, :payload_hash, :protocol_used, :scan_tier, :observed_at
         ) RETURNING id
-    """), obs).fetchone()
+    """),
+        obs,
+    ).fetchone()
     obs["id"] = row.id
     return obs
 
@@ -100,9 +125,12 @@ def seed_observation(db, ctx: dict, overrides: dict | None = None) -> dict:
 # Scenario 1 — New device, no match
 # ─────────────────────────────────────────────────────────────────────
 
+
 def test_new_device_created(db):
     ctx = seed_org_site_agent(db)
-    obs = seed_observation(db, ctx, {"mac_address": "AA:BB:CC:DD:EE:FF", "scan_tier": "UNAUTHENTICATED"})
+    obs = seed_observation(
+        db, ctx, {"mac_address": "AA:BB:CC:DD:EE:FF", "scan_tier": "UNAUTHENTICATED"}
+    )
 
     result = identity_service.resolve_observation(db, obs)
     device = device_repo.get_device(db, result["device_id"])
@@ -119,24 +147,33 @@ def test_new_device_created(db):
 # Scenario 2 — Hardware anchor auto-links
 # ─────────────────────────────────────────────────────────────────────
 
+
 def test_hardware_anchor_autolinks(db):
     ctx = seed_org_site_agent(db)
 
-    obs1 = seed_observation(db, ctx, {
-        "mac_address": "AA:BB:CC:DD:EE:FF",
-        "hostname":    "main-switch-01",
-        "scan_tier":   "UNAUTHENTICATED",
-    })
+    obs1 = seed_observation(
+        db,
+        ctx,
+        {
+            "mac_address": "AA:BB:CC:DD:EE:FF",
+            "hostname": "main-switch-01",
+            "scan_tier": "UNAUTHENTICATED",
+        },
+    )
     result1 = identity_service.resolve_observation(db, obs1)
     original_device_id = result1["device_id"]
 
-    obs2 = seed_observation(db, ctx, {
-        "mac_address":   "AA:BB:CC:DD:EE:FF",
-        "hostname":      "main-switch-01",
-        "hardware_uuid": "UUID-1234-5678-ABCD",
-        "scan_tier":     "WMI",
-        "protocol_used": "WMI",
-    })
+    obs2 = seed_observation(
+        db,
+        ctx,
+        {
+            "mac_address": "AA:BB:CC:DD:EE:FF",
+            "hostname": "main-switch-01",
+            "hardware_uuid": "UUID-1234-5678-ABCD",
+            "scan_tier": "WMI",
+            "protocol_used": "WMI",
+        },
+    )
     result2 = identity_service.resolve_observation(db, obs2)
 
     device_count = db.execute(text("SELECT COUNT(*) FROM devices")).scalar()
@@ -153,24 +190,33 @@ def test_hardware_anchor_autolinks(db):
 # Scenario 3 — High score, no anchor -> review
 # ─────────────────────────────────────────────────────────────────────
 
+
 def test_high_score_no_anchor_goes_to_review(db):
     ctx = seed_org_site_agent(db)
 
-    obs1 = seed_observation(db, ctx, {
-        "mac_address": "BB:CC:DD:EE:FF:AA",
-        "hostname":    "workstation-07",
-        "scan_tier":   "UNAUTHENTICATED",
-    })
+    obs1 = seed_observation(
+        db,
+        ctx,
+        {
+            "mac_address": "BB:CC:DD:EE:FF:AA",
+            "hostname": "workstation-07",
+            "scan_tier": "UNAUTHENTICATED",
+        },
+    )
     identity_service.resolve_observation(db, obs1)
 
     # same MAC + HOSTNAME, still UNAUTHENTICATED
     # raw score = 75 (MAC 50 + HOSTNAME 25), ceiling = 65 (UNAUTHENTICATED)
     # effective = 65 -> MEDIUM -> review
-    obs2 = seed_observation(db, ctx, {
-        "mac_address": "BB:CC:DD:EE:FF:AA",
-        "hostname":    "workstation-07",
-        "scan_tier":   "UNAUTHENTICATED",
-    })
+    obs2 = seed_observation(
+        db,
+        ctx,
+        {
+            "mac_address": "BB:CC:DD:EE:FF:AA",
+            "hostname": "workstation-07",
+            "scan_tier": "UNAUTHENTICATED",
+        },
+    )
     result2 = identity_service.resolve_observation(db, obs2)
 
     assert result2["action"] == "review"
@@ -181,19 +227,26 @@ def test_high_score_no_anchor_goes_to_review(db):
 # Scenario 4 — Signal accumulation
 # ─────────────────────────────────────────────────────────────────────
 
+
 def test_signal_accumulation(db):
     ctx = seed_org_site_agent(db)
 
-    obs1 = seed_observation(db, ctx, {"mac_address": "CC:DD:EE:FF:AA:BB", "scan_tier": "UNAUTHENTICATED"})
+    obs1 = seed_observation(
+        db, ctx, {"mac_address": "CC:DD:EE:FF:AA:BB", "scan_tier": "UNAUTHENTICATED"}
+    )
     result1 = identity_service.resolve_observation(db, obs1)
     device_id = result1["device_id"]
     strength_before = device_repo.get_device(db, device_id)["identity_strength"]
 
-    obs2 = seed_observation(db, ctx, {
-        "mac_address": "CC:DD:EE:FF:AA:BB",
-        "hostname":    "printer-lab-01",
-        "scan_tier":   "UNAUTHENTICATED",
-    })
+    obs2 = seed_observation(
+        db,
+        ctx,
+        {
+            "mac_address": "CC:DD:EE:FF:AA:BB",
+            "hostname": "printer-lab-01",
+            "scan_tier": "UNAUTHENTICATED",
+        },
+    )
     identity_service.resolve_observation(db, obs2)
     strength_after = device_repo.get_device(db, device_id)["identity_strength"]
 
@@ -214,16 +267,21 @@ def test_signal_accumulation(db):
 # resolve_observation is ever called a second time.
 # ─────────────────────────────────────────────────────────────────────
 
+
 def test_duplicate_observation_idempotent(db):
     ctx = seed_org_site_agent(db)
-    fixed_time = datetime.now(timezone.utc)
+    fixed_time = datetime.now(UTC)
 
-    obs1 = seed_observation(db, ctx, {
-        "mac_address": "DD:EE:FF:AA:BB:CC",
-        "hostname":    "server-rack-02",
-        "scan_tier":   "UNAUTHENTICATED",
-        "observed_at": fixed_time,
-    })
+    obs1 = seed_observation(
+        db,
+        ctx,
+        {
+            "mac_address": "DD:EE:FF:AA:BB:CC",
+            "hostname": "server-rack-02",
+            "scan_tier": "UNAUTHENTICATED",
+            "observed_at": fixed_time,
+        },
+    )
     result1 = identity_service.resolve_observation(db, obs1)
 
     # simulate an agent retry: same logical observation, same payload_hash
