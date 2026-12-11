@@ -45,9 +45,11 @@ def seed_org_site_agent(db) -> dict:
     """
     org_id = (
         db.execute(
-            text("""
+            text(
+                """
         INSERT INTO organization (slug) VALUES (:slug) RETURNING id
-    """),
+    """
+            ),
             {"slug": f"test-org-{uuid.uuid4().hex[:8]}"},
         )
         .fetchone()
@@ -56,10 +58,12 @@ def seed_org_site_agent(db) -> dict:
 
     site_id = (
         db.execute(
-            text("""
+            text(
+                """
         INSERT INTO sites (organization_id, site_name)
         VALUES (:org_id, :name) RETURNING id
-    """),
+    """
+            ),
             {"org_id": org_id, "name": "Test Site"},
         )
         .fetchone()
@@ -68,10 +72,12 @@ def seed_org_site_agent(db) -> dict:
 
     agent_id = (
         db.execute(
-            text("""
+            text(
+                """
         INSERT INTO agents (site_id, agent_name, api_key_hash)
         VALUES (:site_id, 'test-agent', :key_hash) RETURNING id
-    """),
+    """
+            ),
             {"site_id": site_id, "key_hash": "x" * 64},
         )
         .fetchone()
@@ -106,7 +112,8 @@ def seed_observation(db, ctx: dict, overrides: dict | None = None) -> dict:
     obs["payload_hash"] = compute_payload_hash(obs)
 
     row = db.execute(
-        text("""
+        text(
+            """
         INSERT INTO observations (
             organization_id, site_id, agent_id, mac_address, ip_address,
             hostname, payload_hash, protocol_used, scan_tier, observed_at
@@ -114,7 +121,8 @@ def seed_observation(db, ctx: dict, overrides: dict | None = None) -> dict:
             :organization_id, :site_id, :agent_id, :mac_address, :ip_address,
             :hostname, :payload_hash, :protocol_used, :scan_tier, :observed_at
         ) RETURNING id
-    """),
+    """
+        ),
         obs,
     ).fetchone()
     obs["id"] = row.id
@@ -293,14 +301,18 @@ def test_duplicate_observation_idempotent(db):
     existing = observation_repo.get_resolved_by_hash(db, obs1["payload_hash"])
 
     device_count = db.execute(text("SELECT COUNT(*) FROM devices")).scalar()
-    duplicate_signal_rows = db.execute(text("""
+    duplicate_signal_rows = db.execute(
+        text(
+            """
         SELECT COUNT(*) FROM (
             SELECT device_id, signal_type, signal_value, COUNT(*) AS c
             FROM device_fingerprint_signals
             GROUP BY device_id, signal_type, signal_value
             HAVING COUNT(*) > 1
         ) dupes
-    """)).scalar()
+    """
+        )
+    ).scalar()
 
     assert existing["device_id"] == result1["device_id"]
     assert device_count == 1

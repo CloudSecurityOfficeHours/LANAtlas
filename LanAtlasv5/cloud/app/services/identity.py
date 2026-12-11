@@ -271,8 +271,8 @@ def resolve_observation(db, observation: dict) -> dict:
 
         matched_types = [
             s
-            for s in incoming_signals
-            if incoming_signals[s] in candidate_signals.get(s, [])
+            for s, val in incoming_signals.items()
+            if val in candidate_signals.get(s, [])
         ]
         if score > best_score:
             best_score = score
@@ -333,12 +333,11 @@ def resolve_observation(db, observation: dict) -> dict:
             "action": "review",
         }
 
-    else:
-        device_id = create_device(db, observation, incoming_signals, authorized=False)
-        observation_repo.link(db, observation["id"], device_id, 0, "NONE")
-        return {
-            "device_id": device_id,
-            "match_confidence": 0,
-            "match_method": "NONE",
-            "action": "created",
-        }
+    device_id = create_device(db, observation, incoming_signals, authorized=False)
+    observation_repo.link(db, observation["id"], device_id, 0, "NONE")
+    return {
+        "device_id": device_id,
+        "match_confidence": 0,
+        "match_method": "NONE",
+        "action": "created",
+    }
