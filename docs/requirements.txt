@@ -19,7 +19,7 @@ pwdlib>=0.4.2
 pyJWT[crypto]>=2.15.1
 
 # AWS
-boto3>=1.35.78
+boto3>=1.44.21
 
 # Email / background tasks
 jinja2==3.1.6
