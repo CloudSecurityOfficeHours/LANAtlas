@@ -324,7 +324,7 @@ def test_duplicate_observation_idempotent(db):
 
 
 def test_unauthenticated_non_matching_anchor_respects_ceiling(db):
-    """UNAUTHENTICATED scan matching on MAC only with differing SNMP_SYSDESCR must not auto-link or exceed 65."""
+    """UNAUTHENTICATED MAC match with conflicting sysdescr: no auto-link, cap 65."""
     ctx = seed_org_site_agent(db)
 
     obs1 = seed_observation(
