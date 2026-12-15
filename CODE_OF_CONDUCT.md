@@ -100,7 +100,7 @@ Whether a change is worth the review cost is a maintainer judgment call. The goa
 How to Report
 If you experience or witness a Code of Conduct violation, please tell us. Reports are handled confidentially by the organizers.
 
-Email: admin@csoh.org
+Email: <admin@csoh.org>
 
 Live: Reach an organizer directly during a Friday Zoom session if email isn't practical.
 
