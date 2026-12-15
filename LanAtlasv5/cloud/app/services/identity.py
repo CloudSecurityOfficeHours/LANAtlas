@@ -234,7 +234,7 @@ def _select_best_candidate(
     and enforces the scan tier's confidence ceiling as the final cap.
     """
     best_match: dict | None = None
-    best_score = 0
+    best_raw_score = 0
     best_method: list[str] = []
 
     for candidate in candidates:
@@ -245,14 +245,15 @@ def _select_best_candidate(
             if val in candidate_signals.get(s, [])
         ]
         raw_score = score_candidate(incoming_signals, candidate_signals)
-        capped_score = min(raw_score, confidence_ceiling)
 
-        if capped_score > best_score:
-            best_score = capped_score
+        # Compare uncapped scores so the strongest candidate wins;
+        # the tier ceiling is applied once, on return.
+        if raw_score > best_raw_score:
+            best_raw_score = raw_score
             best_match = candidate
             best_method = matched_types
 
-    return best_match, min(best_score, confidence_ceiling), best_method
+    return best_match, min(best_raw_score, confidence_ceiling), best_method
 
 
 def _apply_match_outcome(
