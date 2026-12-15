@@ -31,8 +31,12 @@ Two behavioral changes from the original engine, both intentional:
 
 import hashlib
 
-from config.identity import (CONFIDENCE_THRESHOLDS, HARDWARE_ANCHORED_SIGNALS,
-                             SIGNAL_WEIGHTS, TIER_CONFIDENCE_CEILING)
+from config.identity import (
+    CONFIDENCE_THRESHOLDS,
+    HARDWARE_ANCHORED_SIGNALS,
+    SIGNAL_WEIGHTS,
+    TIER_CONFIDENCE_CEILING,
+)
 from repositories import devices as device_repo
 from repositories import observations as observation_repo
 from repositories import signals as signal_repo

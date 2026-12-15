@@ -22,12 +22,13 @@ scenarios, adapted for PostgreSQL:
 import uuid
 from datetime import UTC, datetime
 
+from sqlalchemy import text
+
 from repositories import devices as device_repo
 from repositories import observations as observation_repo
 from repositories import signals as signal_repo
 from services import identity as identity_service
 from services.deduplication import compute_payload_hash
-from sqlalchemy import text
 
 # pylint: disable=missing-function-docstring
 
