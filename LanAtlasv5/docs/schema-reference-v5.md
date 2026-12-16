@@ -356,6 +356,10 @@ the schema):
 | `WMI` | 100 | Hardware UUID/serial available. Full auto-link permitted. |
 | `SSH` | 100 | Same hardware-level evidence as WMI. |
 
+Scoring and ceiling rules (enforced in `services/identity.py`):
+- Matching signals are scored once via `score_candidate()`; no supplementary hardware-anchor bonus is applied on top of candidate scoring.
+- Unmatched or newly observed signals do not add confidence bonus during candidate evaluation.
+- The scan tier's `TIER_CONFIDENCE_CEILING` is applied as a hard final cap before checking confidence thresholds (so `UNAUTHENTICATED` scans never exceed 65 or auto-link).
 ---
 
 ### 4.11 device_ports
