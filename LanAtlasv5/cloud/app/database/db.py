@@ -42,7 +42,7 @@ def _require_database_url() -> str:
         raise RuntimeError(
             "DATABASE_URL environment variable is not set. "
             "Add it to your .env file. "
-            "Expected format: postgresql://user:password@host:port/dbname"
+            "Expected format: postgresql+psycopg://user:password@host:port/dbname"
         )
     return url
 
