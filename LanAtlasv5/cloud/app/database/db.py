@@ -26,6 +26,7 @@ NOTE: SQLAlchemy 2.x (future=True) requires raw SQL wrapped in text():
 
 import os
 from contextlib import contextmanager
+
 from dotenv import load_dotenv
 from sqlalchemy import create_engine
 
@@ -34,6 +35,7 @@ load_dotenv()
 # ─────────────────────────────────────────
 # Configuration
 # ─────────────────────────────────────────
+
 
 def _require_database_url() -> str:
     """Reads DATABASE_URL from the environment and fails fast if it is missing."""
@@ -55,16 +57,17 @@ DATABASE_URL: str = _require_database_url()
 
 engine = create_engine(
     DATABASE_URL,
-    pool_pre_ping=True,    # drops stale connections before handing to caller
-    pool_recycle=3600,     # recycle connections older than 1 hour
-    pool_size=5,           # baseline pool — increase for production load
-    max_overflow=10,       # allows burst up to 15 total connections
-    future=True,           # SQLAlchemy 2.x mode
+    pool_pre_ping=True,  # drops stale connections before handing to caller
+    pool_recycle=3600,  # recycle connections older than 1 hour
+    pool_size=5,  # baseline pool — increase for production load
+    max_overflow=10,  # allows burst up to 15 total connections
+    future=True,  # SQLAlchemy 2.x mode
 )
 
 # ─────────────────────────────────────────
 # Public Interface
 # ─────────────────────────────────────────
+
 
 @contextmanager
 def get_db():
